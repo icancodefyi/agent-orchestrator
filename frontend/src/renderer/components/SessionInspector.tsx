@@ -18,7 +18,7 @@ import type { ArtifactRow } from "../lib/artifacts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
 	InspectorActivityTimelineView,
 	InspectorPullRequestCardView,
@@ -74,7 +74,7 @@ import { SessionBranchSummary, useOtherPRConflictStep, type BranchWork } from ".
 import { SessionAccountSummary } from "./SessionAccountSummary";
 import { CloudPRGitStepButton, PRActionButton, PRMaintainerMergeNotice, PRMergeOutsideAO } from "./PRActions";
 import { PRPills, prFocusKey, prStateIcon, sortSessionPRs } from "./PRPills";
-import { PRChecksGroups, PRLabelsAndReviewers } from "./PRCardDetails";
+import { PRChecksGroups, PRConflictFiles, PRLabels } from "./PRCardDetails";
 import {
 	sessionScmSummaryQueryKey,
 	useSessionScmSummary,
@@ -174,6 +174,13 @@ const prStateLabelKeys: Record<SessionPRSummary["state"], MessageKey> = {
 };
 
 /**
+ * Whether the inspector's rail is on screen: open, or still sliding closed.
+ * The rail's host provides it, so opening or closing the rail re-renders only
+ * what reads it, not the session view that built the inspector.
+ */
+export const InspectorPanelVisibleContext = createContext(true);
+
+/**
  * Tabbed inspector rail beside the terminal (Summary · Files · Reviews · Browser · Side chat · Artifacts).
  */
 export const SessionInspector = memo(function SessionInspector({
@@ -183,7 +190,7 @@ export const SessionInspector = memo(function SessionInspector({
 	onOpenReviewerTerminal,
 	browserPoppedOut = false,
 	browserAnnotationQueue,
-	isInspectorVisible = true,
+	isInspectorVisible: isInspectorVisibleProp,
 	onToggleBrowserPopOut,
 	artifactRequest,
 	onArtifactRequestConsumed,
@@ -209,6 +216,7 @@ export const SessionInspector = memo(function SessionInspector({
 	onOpenReviewerTerminal?: OpenReviewerTerminal;
 	browserPoppedOut?: boolean;
 	browserAnnotationQueue?: BrowserAnnotationQueueModel;
+	/** Overrides InspectorPanelVisibleContext. */
 	isInspectorVisible?: boolean;
 	onToggleBrowserPopOut?: (next: boolean) => void;
 	/** The artifact the Artifacts view should show, e.g. one clicked in the Summary. */
@@ -229,6 +237,8 @@ export const SessionInspector = memo(function SessionInspector({
 	onViewChange?: (view: InspectorView) => void;
 }) {
 	const { t } = useTranslation();
+	const panelVisible = useContext(InspectorPanelVisibleContext);
+	const isInspectorVisible = isInspectorVisibleProp ?? panelVisible;
 	const hostId = hostIdProp ?? session?.hostId;
 	const [internalView, setInternalView] = useState<InspectorView>("summary");
 	const [browserTopbarHost, setBrowserTopbarHost] = useState<HTMLDivElement | null>(null);
@@ -371,6 +381,7 @@ export const SessionInspector = memo(function SessionInspector({
 		// shell is raised for an overlay). `contents` keeps this wrapper out of
 		// layout/flex entirely — it exists purely as a CSS selector anchor.
 		<div className="session-inspector contents">
+			<InspectorPanelVisibleContext.Provider value={isInspectorVisible}>
 			<SessionInspectorShellView
 				sideChatView={sideChatView ?? <p className="p-4 text-xs text-muted-foreground">{t("sideChat.unavailable")}</p>}
 				subagentsView={subagentsView}
@@ -428,7 +439,6 @@ export const SessionInspector = memo(function SessionInspector({
 						<SummaryView
 							canOpenReviews={reviewsAvailable}
 							hostId={hostId}
-							inspectorVisible={isInspectorVisible}
 							key={sessionUiKey(session.id, hostId)}
 							onOpenArtifact={onOpenArtifact}
 							onOpenFiles={openFilesView}
@@ -445,6 +455,7 @@ export const SessionInspector = memo(function SessionInspector({
 					<BackgroundTasksPanel hostId={hostId} isVisible={isInspectorVisible} openTask={activeTaskTab} sessionId={session.id} stale={tasksStale} tasks={taskTabs} uiKey={uiKey} />
 				) : undefined}
 			/>
+			</InspectorPanelVisibleContext.Provider>
 		</div>
 	);
 });
@@ -465,7 +476,6 @@ const SummaryView = memo(function SummaryView({
 	canOpenReviews,
 	onOpenArtifact,
 	hostId,
-	inspectorVisible,
 	onOpenFiles,
 	onOpenReviewFile,
 	onOpenReviews,
@@ -476,8 +486,6 @@ const SummaryView = memo(function SummaryView({
 	canOpenReviews: boolean;
 	onOpenArtifact?: (target: { feedback?: boolean; path: string }) => void;
 	hostId?: string;
-	/** The Summary stays mounted while the inspector is closed. */
-	inspectorVisible: boolean;
 	onOpenFiles: () => void;
 	/** Opens a file's diff at a line, for a review thread's "View in diff". */
 	onOpenReviewFile?: (target: { line?: number; path: string }) => void;
@@ -577,7 +585,7 @@ const SummaryView = memo(function SummaryView({
 				</>
 			}
 			artifactCards={
-				hasArtifacts ? <ArtifactSummaryList artifacts={artifacts} onOpenArtifact={onOpenArtifact} previewLive={inspectorVisible} session={session} /> : undefined
+				hasArtifacts ? <ArtifactSummaryList artifacts={artifacts} onOpenArtifact={onOpenArtifact} session={session} /> : undefined
 			}
 			artifactTitle={hasArtifacts ? artifactSectionTitle : undefined}
 			branch={orchestrator ? undefined : prView ? (
@@ -809,7 +817,7 @@ function LinkedPRCard({ external, pr }: { external: boolean; pr: SessionPRRefere
 						<TooltipContent className="max-w-72 leading-normal text-pretty">{t("inspector.linkedPRInfo")}</TooltipContent>
 					</Tooltip>
 				</div>
-				{external ? <span className="shrink-0 rounded-full border border-(--color-border-settings-input) px-1.5 py-0.5 text-[9px] leading-none text-settings-muted">{t("inspector.externalRepository")}</span> : null}
+				{external ? <span className="shrink-0 rounded-full border border-(--color-border-settings-input) px-1.5 py-0.5 text-glyph leading-none text-settings-muted">{t("inspector.externalRepository")}</span> : null}
 			</div>
 		</article>
 	);
@@ -1152,12 +1160,10 @@ export function PRSummaryCard(props: ComponentProps<typeof PRViewSummaryCard>) {
 }
 
 function PRViewSummaryCard({
-	canOpenReviews,
 	elsewhere,
 	hostId,
 	cloudOrgId,
 	guest = false,
-	onOpenReviews,
 	pr,
 	projectId,
 	liveSessionId,
@@ -1166,6 +1172,7 @@ function PRViewSummaryCard({
 	showRepository = false,
 	work,
 }: {
+	/** Opens the Reviews tab; the classic card links to it from its review row. */
 	canOpenReviews: boolean;
 	/** In focus without the branch's work: where that work is instead. */
 	elsewhere?: ReactNode;
@@ -1225,14 +1232,7 @@ function PRViewSummaryCard({
 		href: prBrowserUrl(pr),
 		stateLabel: t(prStateLabelKeys[pr.state]),
 		repositoryLabel: showRepository ? pr.repo || prRepositoryFromUrl(pr.htmlUrl || pr.url) : undefined,
-		reviewDetailsAction: canOpenReviews && pr.review.decision !== "none" ? (
-			<Button className="whitespace-nowrap text-settings-muted" onClick={onOpenReviews} type="button" variant="link">
-				<span className="text-xs">{t("pr.review.viewDetails")} ↗</span>
-			</Button>
-		) : undefined,
 	};
-	// The title row's action button writes its status lines here, under the card.
-	const [actionMessages, setActionMessages] = useState<HTMLDivElement | null>(null);
 	const cardView = (
 		<InspectorPullRequestCardView
 			compact
@@ -1288,8 +1288,11 @@ function PRViewSummaryCard({
 			openedViaLabel={t("pr.openedVia")}
 			pr={viewModel}
 			pullRequestIcon={<GitPullRequest className="size-icon-sm shrink-0" aria-hidden="true" />}
-			details={<PRLabelsAndReviewers pr={pr} />}
-			readinessDetails={(pr.ci.checks ?? []).length > 0 ? { ci: <PRChecksGroups pr={pr} /> } : undefined}
+			details={<PRLabels pr={pr} />}
+			readinessDetails={{
+				...((pr.ci.checks ?? []).length > 0 ? { ci: <PRChecksGroups pr={pr} /> } : {}),
+				...(pr.mergeability.state === "conflicting" ? { merge: <PRConflictFiles pr={pr} /> } : {}),
+			}}
 		/>
 	);
 	if (layout === "card") return cardView;
@@ -1313,15 +1316,9 @@ function PRViewSummaryCard({
 			icon={pr.provider === "github" ? <GitHubIcon className="size-icon-sm shrink-0 text-passive" /> : undefined}
 		/>
 	);
-	// One button for everything on this PR, beside its title: the branch's next git step, then the PR's own.
-	const actionButton = !cloudOrgId && !guest && pr.state !== "merged" ? (
-		<PRActionButton canMerge={canMerge} git={work?.git} hostId={hostId} messages={actionMessages} pr={pr} sessionId={sessionId} />
-	) : cloudOrgId && !guest && pr.state !== "merged" && work?.git ? (
-		<CloudPRGitStepButton git={work.git} messages={actionMessages} />
-	) : null;
-	// A local PR's tab has Open on GitHub, so the row keeps its width for the button;
+	// A local PR's tab has Open on GitHub, so its title takes the row's full width;
 	// where the title can't open a tab (AO Cloud, a guest), the logo still links out.
-	const action = <>{actionButton}{opensTab ? null : providerLink}</>;
+	const action = opensTab ? undefined : providerLink;
 	return (
 		<section className="flex min-w-0 flex-col py-1" data-testid="pr-focus">
 			{/* The title opens the PR's tab, where its description already is. */}
@@ -1341,7 +1338,16 @@ function PRViewSummaryCard({
 			{work?.hasRows ? (
 				<div className="flex min-w-0 flex-col border-t border-(--color-border-settings-input) pt-2 pb-1">{work.content}</div>
 			) : elsewhere}
-			<div className="empty:hidden pb-2" ref={setActionMessages} />
+			{/* One button for everything on this PR, at the foot of its card: the branch's next git step, then the PR's own. */}
+			{!cloudOrgId && !guest && pr.state !== "merged" ? (
+				<div className={cn("pt-2 pb-2", !work?.hasRows && !elsewhere && "border-t border-(--color-border-settings-input)")}>
+					<PRActionButton canMerge={canMerge} git={work?.git} hostId={hostId} pr={pr} sessionId={sessionId} />
+				</div>
+			) : cloudOrgId && !guest && pr.state !== "merged" && work?.git ? (
+				<div className={cn("pt-2 pb-2", !work.hasRows && !elsewhere && "border-t border-(--color-border-settings-input)")}>
+					<CloudPRGitStepButton git={work.git} />
+				</div>
+			) : null}
 		</section>
 	);
 }
@@ -1527,15 +1533,16 @@ const ARTIFACT_ROWS_COLLAPSED = 3;
 function ArtifactSummaryList({
 	artifacts,
 	onOpenArtifact,
-	previewLive,
 	session,
 }: {
 	artifacts: SessionArtifact[];
 	onOpenArtifact?: (target: { feedback?: boolean; path: string }) => void;
-	/** Off while the inspector is closed, so hidden pages and PDFs unload. */
-	previewLive: boolean;
 	session: WorkspaceSession;
 }) {
+	// Off while the inspector is closed, so hidden pages and PDFs unload. Read
+	// here, not passed down, so opening or closing the rail re-renders only the
+	// previews and not the whole Summary (its PR cards are a large tree).
+	const previewLive = useContext(InspectorPanelVisibleContext);
 	const { t } = useTranslation();
 	// Who each published file's link opens for, marked as on the Artifacts page.
 	const shareAccess = useReconciledShareLinks();
