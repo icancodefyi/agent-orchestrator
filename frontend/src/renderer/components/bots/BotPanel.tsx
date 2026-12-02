@@ -154,8 +154,8 @@ function ReposSection({ bot }: { bot: Bot }) {
 				{bot.repos.map((repo) => (
 					<li key={repo.id} className="group flex min-h-10 min-w-0 items-center gap-2.5 px-3">
 						<WorkspaceEntryIcon kind="dir" name={repo.name} />
-						<span className="min-w-0 flex-1 truncate font-mono text-sm text-foreground" title={repo.path}>{repo.name}</span>
-						{repo.defaultBranch ? <span className="shrink-0 font-mono text-xs text-muted-foreground">{repo.defaultBranch}</span> : null}
+						<span className="min-w-0 flex-1 truncate text-sm text-foreground" title={repo.path}>{repo.name}</span>
+						{repo.defaultBranch ? <span className="shrink-0 text-xs text-muted-foreground">{repo.defaultBranch}</span> : null}
 						<Button
 							variant="destructive-ghost"
 							size="icon-xs"
@@ -175,10 +175,10 @@ function ReposSection({ bot }: { bot: Bot }) {
 						existingPaths={bot.repos.map((repo) => repo.path)}
 						onAdd={(path) => setRepos([...botRepoInputs(bot.repos), { path }])}
 						trigger={
-							<button type="button" className="flex min-h-10 w-full items-center gap-2.5 px-3 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 disabled:opacity-50">
+							<Button type="button" variant="ghost" size="none" className="flex min-h-10 w-full items-center justify-start gap-2.5 rounded-none px-3 text-sm text-muted-foreground hover:bg-transparent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60">
 								<Plus aria-hidden="true" className="size-icon-md shrink-0" />
 								{t("bots.repos.add")}
-							</button>
+							</Button>
 						}
 					/>
 				</li>

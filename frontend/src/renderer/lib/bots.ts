@@ -39,17 +39,22 @@ export function formatBotRowTime(iso: string, now: Date, locale: string): string
 	return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(at);
 }
 
+type BotSessionFields = { botId?: string; botHome?: boolean; botWorker?: boolean };
+
 /**
- * Whether a session belongs to a bot: its home chat or a session it started.
- * Read from session fields, never text. These sessions live under the Bots
- * section, so the sidebar's standalone Sessions list never lists them, with
- * Bots Experience on or off (off hides every bot surface; the data stays).
+ * Whether a session belongs to a bot: its home chat (kind `bot`), a session it
+ * started (`botId`), or a worker whose parent is a bot's home (`botWorker`).
+ * Read from the session alone, never from the bots list or text, so it holds
+ * before that list loads and after the bot is deleted (which clears `botId`
+ * but not a worker's parent). Bot sessions live under the Bots section only:
+ * Sessions, the board, the archives and Cmd+K never list them, with Bots
+ * Experience on or off (off hides every bot surface; the data stays).
  */
-export function isBotSession(session: { botId?: string; botHome?: boolean }): boolean {
-	return Boolean(session.botId) || session.botHome === true;
+export function isBotSession(session: BotSessionFields): boolean {
+	return Boolean(session.botId) || session.botHome === true || session.botWorker === true;
 }
 
-/** The sessions a list outside the Bots section shows: a bot's sessions appear only under their bot. */
-export function withoutBotSessions<T extends { botId?: string; botHome?: boolean }>(sessions: readonly T[]): T[] {
+/** The sessions a list outside the Bots section shows: never a bot's. */
+export function withoutBotSessions<T extends BotSessionFields>(sessions: readonly T[]): T[] {
 	return sessions.filter((session) => !isBotSession(session));
 }

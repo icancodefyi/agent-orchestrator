@@ -97,7 +97,7 @@ function SetupRecord({ bot, record, step, onChange, disabled }: {
 		rows = answer.names.map((name, index) => (
 			<div key={`${index}:${name}`} className={rowClass}>
 				<LetterBadge color={bot.color} picked><Check className="size-3" /></LetterBadge>
-				<span className="min-w-0 truncate font-mono text-[0.8125rem]">{name}</span>
+				<span className="min-w-0 truncate">{name}</span>
 				{index === 0 ? change : null}
 			</div>
 		));
@@ -140,8 +140,6 @@ type Choice = {
 	badge?: string;
 	/** Shown on hover (a repo's path). */
 	title?: string;
-	/** Draws the label in the code face (a repo's name). */
-	mono?: boolean;
 	/** Set on a choice that toggles (a repo): its letter fills in once picked. */
 	checked?: boolean;
 	/** Opens a field for the user's own words. */
@@ -154,7 +152,7 @@ function ChoiceBody({ letter, choice, color }: { letter: string; choice: Choice;
 		<>
 			<LetterBadge letter={letter} color={color} picked={choice.checked} />
 			<span className="flex min-w-0 flex-1 flex-col">
-				<span className={cn("truncate text-sm text-foreground", choice.mono && "font-mono text-[0.8125rem]")}>{choice.label}</span>
+				<span className="truncate text-sm text-foreground">{choice.label}</span>
 				{choice.hint ? <span className="truncate text-xs text-muted-foreground">{choice.hint}</span> : null}
 			</span>
 			{choice.badge ? <span className="shrink-0 text-xs text-muted-foreground">{choice.badge}</span> : null}
@@ -164,7 +162,7 @@ function ChoiceBody({ letter, choice, color }: { letter: string; choice: Choice;
 
 const choiceClass = (active: boolean) =>
 	cn(
-		"flex min-h-10 w-full min-w-0 items-center gap-3 rounded-[0.625rem] px-2.5 py-1 text-left outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring/60 disabled:pointer-events-none disabled:opacity-50",
+		"flex min-h-10 w-full min-w-0 items-center justify-start gap-3 whitespace-normal rounded-[0.625rem] px-2.5 py-1 text-left focus-visible:ring-2 focus-visible:ring-ring/60",
 		active && "bg-accent/50",
 	);
 
@@ -272,8 +270,10 @@ function QuestionCard({ question, hint, color, choices, busy, error, footerStart
 					}
 					return (
 						<li key={choice.id}>
-							<button
+							<Button
 								type="button"
+								variant="ghost"
+								size="none"
 								disabled={busy}
 								title={choice.title}
 								aria-pressed={choice.checked}
@@ -282,7 +282,7 @@ function QuestionCard({ question, hint, color, choices, busy, error, footerStart
 								onClick={() => choose(index)}
 							>
 								<ChoiceBody letter={letter} choice={choice} color={color} />
-							</button>
+							</Button>
 						</li>
 					);
 				})}
@@ -390,7 +390,12 @@ export function BotSetup({ bot, record, onRecord }: {
 			}),
 			() => answerSetup(record, "repos", { names: paths.map(nameOf) }),
 		);
-	const reposLater = () => onRecord(answerSetup(record, "repos", { later: true }));
+	// Add later leaves the bot with no repo, clearing ones picked before a Change, as the role's does.
+	const reposLater = () =>
+		save(
+			() => (bot.repos.length > 0 ? replaceRepos.mutateAsync({ botId: bot.id, repos: [] }) : Promise.resolve()),
+			() => answerSetup(record, "repos", { later: true }),
+		);
 	const addRepo = (path: string) => {
 		setAdded((current) => (current.some((repo) => repo.path === path) ? current : [...current, { path, name: nameOf(path) }]));
 		setPicked((current) => (current.includes(path) ? current : [...current, path]));
@@ -422,7 +427,6 @@ export function BotSetup({ bot, record, onRecord }: {
 			id: repo.path,
 			label: repo.name,
 			title: repo.path,
-			mono: true,
 			badge: repo.lastUsed ? t("bots.setup.lastUsed") : undefined,
 			checked: picked.includes(repo.path),
 			onChoose: () => setPicked((current) => (current.includes(repo.path) ? current.filter((path) => path !== repo.path) : [...current, repo.path])),

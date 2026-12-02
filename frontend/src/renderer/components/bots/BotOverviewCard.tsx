@@ -78,7 +78,7 @@ export function BotOverviewCard({ bot, onOpen }: { bot: Bot; onOpen: (section: B
 						{bot.repos.map((repo) => (
 							<li key={repo.id} className="flex min-w-0 max-w-full items-center gap-1.5 rounded-lg bg-muted px-2 py-1" title={repo.path}>
 								<WorkspaceEntryIcon kind="dir" name={repo.name} className="size-3.5" />
-								<span className="truncate font-mono text-xs text-foreground">{repo.name}</span>
+								<span className="truncate text-xs text-foreground">{repo.name}</span>
 							</li>
 						))}
 					</ul>

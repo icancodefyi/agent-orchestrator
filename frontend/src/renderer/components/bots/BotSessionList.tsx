@@ -48,7 +48,7 @@ export function BotSessionList({ botId, homeSessionId, framed = true }: {
 							<span aria-hidden="true" className={cn("relative size-2 shrink-0 rounded-full", dot.className, dot.breathe && "animate-pulse motion-reduce:animate-none")} />
 							<span className="relative min-w-0 flex-1 truncate text-foreground">{sessionTitle(session)}</span>
 							<span className="sr-only">{status}</span>
-							{pr ? <span className="relative shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">#{pr.number}</span> : null}
+							{pr ? <span className="relative shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">#{pr.number}</span> : null}
 							{time ? <span className="relative shrink-0 text-xs tabular-nums text-muted-foreground">{time}</span> : null}
 						</Pressable>
 					</li>

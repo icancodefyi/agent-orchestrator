@@ -164,6 +164,13 @@ function isRowNavigationKey(event: { key: string; ctrlKey: boolean }): boolean {
 
 // Memoized: it takes no props, so the shell's re-renders (several per route
 // change) skip the closed palette.
+/** Hands the palette the bot + entry; mounted only while Bots Experience is on. */
+function BotCreationEntry({ startRef }: { startRef: { current: () => Promise<void> } }) {
+	const { start } = useStartBotCreation();
+	startRef.current = start;
+	return null;
+}
+
 export const CommandPalette = memo(function CommandPalette() {
 	const { i18n, t } = useTranslation();
 	const enabled = useCommandPaletteEnabled();
@@ -379,7 +386,7 @@ export const CommandPalette = memo(function CommandPalette() {
 	// A bot's sessions appear only under their bot, so search leaves them out.
 	const localBotSessionIds = useMemo(() => new Set(workspaces
 		.filter((workspace) => !workspace.hostId && workspace.kind !== "cloud")
-		.flatMap((workspace) => workspace.sessions.filter(isBotSession).map((session) => session.id))), [workspaces]);
+		.flatMap((workspace) => workspace.sessions.filter((session) => isBotSession(session)).map((session) => session.id))), [workspaces]);
 	const sessionSearchHits = useMemo(
 		() => sessionSearchRows.rows.filter((hit) => hit.hostId || !localBotSessionIds.has(hit.sessionId)),
 		[sessionSearchRows.rows, localBotSessionIds],
@@ -474,9 +481,9 @@ export const CommandPalette = memo(function CommandPalette() {
 	stayToggleRef.current = stayAwake.toggle;
 	// Bots, while the Bots Experience is on: + (guided for the first bot, quick after) and the guided flow.
 	const botsExperience = useBotsExperience();
-	const botCreation = useStartBotCreation();
-	const startBotRef = useRef(botCreation.start);
-	startBotRef.current = botCreation.start;
+	// Filled by BotCreationEntry, mounted only while the setting is on, so the
+	// palette asks for agent readiness only then.
+	const startBotRef = useRef<() => Promise<void>>(async () => {});
 	// The chat ↔ terminal switch the session's own view offers.
 	const switchMenus = useSessionSwitchStore((state) => state.menus);
 	const switchItemFor = useCallback((sessionId: string | undefined): CommandItemModel[] => {
@@ -1357,6 +1364,7 @@ export const CommandPalette = memo(function CommandPalette() {
 
 	return (
 		<>
+				{botsExperience ? <BotCreationEntry startRef={startBotRef} /> : null}
 				<CommandDialog
 					// CommandDialog supplies an overlay plus trapped focus without the
 					// body-wide scroll/pointer lock that made palette opening scale with
