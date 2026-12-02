@@ -173,7 +173,8 @@ export function BotChatView({ botId, panelOpen, onPanelOpenChange }: {
 				} as CSSProperties}
 			>
 				<div data-panel="" className="relative flex min-w-0 flex-1">
-					<div className="relative min-w-0 flex-1">
+					{/* No composer while the setup questions are open; it comes back once they are answered. */}
+					<div className={setupActive ? "relative min-w-0 flex-1 [&_.cursor-chat-composer-dock]:hidden" : "relative min-w-0 flex-1"} data-setup-open={setupActive || undefined}>
 						{!homeSessionId ? (
 							<Notice alert>{t("bots.noHome")}</Notice>
 						) : (setupActive && !setupRecord) || setupUnknown ? (
