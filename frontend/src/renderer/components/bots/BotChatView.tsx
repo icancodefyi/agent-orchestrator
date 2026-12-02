@@ -51,12 +51,10 @@ function useOverviewHidden(): [boolean, (hidden: boolean) => void] {
 }
 
 function BotHeader({ bot }: { bot: Bot }) {
-	const repos = bot.repos.map((repo) => repo.name).join(", ");
 	return (
 		<div className="flex min-w-0 items-center gap-2" style={noDragStyle}>
 			<BotMascot color={bot.color} size="sm" />
 			<h1 className="min-w-0 truncate text-sm font-semibold text-foreground">{bot.name}</h1>
-			{repos ? <span className="min-w-0 truncate font-mono text-xs text-muted-foreground" title={repos}>{repos}</span> : null}
 		</div>
 	);
 }
@@ -71,7 +69,7 @@ function Notice({ children, alert }: { children: string; alert?: boolean }) {
 
 /**
  * A bot's chat: the ordinary chat view on the bot's home session, under a
- * header with the bot's mascot, name and repos. A new bot (no messages, no
+ * header with the bot's mascot and name. A new bot (no messages, no
  * role) opens on its chat, which asks the setup questions as the bot's first
  * message: answered in place and saved to
  * the bot, never sent to it. Once

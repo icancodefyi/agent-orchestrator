@@ -107,10 +107,10 @@ describe("BotChatView", () => {
 		expect(screen.getByRole("button", { name: "Hide overview" })).toBeInTheDocument();
 	});
 
-	it("shows the home session's chat under the bot's mascot, name and repos, filtered by origin, with the overview card", () => {
+	it("shows the home session's chat under the bot's mascot and name (no repos), filtered by origin, with the overview card", () => {
 		render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
 		expect(screen.getByRole("heading", { name: "Release bot" })).toBeInTheDocument();
-		expect(screen.getByText("web, api")).toBeInTheDocument();
+		expect(screen.queryByText("web, api")).not.toBeInTheDocument();
 		expect(screen.getByTestId("chat")).toHaveTextContent("home-1");
 		expect(surface).toHaveBeenLastCalledWith(expect.objectContaining({ itemFilter: isBotChatItemVisible }));
 		expect(screen.getByRole("button", { name: "overview" })).toBeInTheDocument();
