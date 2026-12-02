@@ -138,6 +138,7 @@ export const SessionChatSurface = memo(function SessionChatSurface({
 	composerTray,
 	timelineStart,
 	openDocked,
+	composerLockedPlaceholder,
 }: {
 	/**
 	 * Keeps only the timeline items this returns true for, such as a bot's chat
@@ -156,6 +157,8 @@ export const SessionChatSurface = memo(function SessionChatSurface({
 	timelineStart?: ReactNode;
 	/** Opens with the composer docked at the bottom even while the chat is empty, so no welcome page shows (a bot's chat). */
 	openDocked?: boolean;
+	/** Locks the composer, saying this in it, such as while a bot's setup questions are open. */
+	composerLockedPlaceholder?: string;
 	/** The switch to the terminal view, for states without the tab strip and its menu, and its error. */
 	interfaceSwitch?: { control: ReactNode; errorNotice?: ReactNode };
 	sideChatContainer?: HTMLDivElement | null;
@@ -800,7 +803,7 @@ export const SessionChatSurface = memo(function SessionChatSurface({
 				promptSuggestion={promptSuggestion}
 				timelineEnd={showApprovals ? <SessionChatApprovalCard sessionId={session.id} hostId={hostId} /> : undefined}
 				newWorkDisabled={newWorkDisabled || savedCopy}
-				composerLockedPlaceholder={hostUnreachable && newWorkDisabled ? t("remote.offlineCopy") : showingSavedPage ? "Loading conversation…" : undefined}
+				composerLockedPlaceholder={hostUnreachable && newWorkDisabled ? t("remote.offlineCopy") : showingSavedPage ? "Loading conversation…" : composerLockedPlaceholder}
 				sendBlockedReason={hostUnreachable && !newWorkDisabled ? t("remote.sendWhenConnected") : undefined}
 				savedCopy={savedCopy}
 				importBlock={importBlock}

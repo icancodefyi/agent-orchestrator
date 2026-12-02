@@ -11,6 +11,7 @@ import { isBotChatItemVisible } from "../../lib/bot-chat";
 import { botRoleOf } from "../../lib/bot-role";
 import { useBotSetupRecord } from "../../lib/bot-setup";
 import { apiErrorMessage } from "../../lib/api-client";
+import { LiveWorkingMarkOverride } from "../chat/ChatTimelineItems";
 import { SessionChatSurface } from "../chat/SessionChatSurface";
 import { noDragStyle, PageTopbar } from "../PageTopbar";
 import { inspectorMaxWidthCss } from "../../lib/inspector-width";
@@ -180,6 +181,8 @@ export function BotChatView({ botId, panelOpen, onPanelOpenChange }: {
 						) : (setupActive && !setupRecord) || setupUnknown ? (
 							<Notice>{t("bots.loading")}</Notice>
 						) : home ? (
+							// The bot's face stands in for the chat's loader ("Setting up session", "Thinking").
+							<LiveWorkingMarkOverride.Provider value={<BotMascot color={bot.color} size="sm" />}>
 							<SessionChatSurface
 								key={home.id}
 								session={home}
@@ -193,13 +196,16 @@ export function BotChatView({ botId, panelOpen, onPanelOpenChange }: {
 								timelineStart={setupActive && setupRecord && home.provisionState !== "provisioning" ? (
 									<BotSetup bot={bot} record={setupRecord} onRecord={setSetupRecord} />
 								) : setupRecord?.done ? (
-									<div className="flex flex-col gap-4">
+									<div className="flex flex-col gap-3.5">
 										<BotSetupGreeting bot={bot} />
-										<BotSetupRecords record={setupRecord} />
+										<BotSetupRecords bot={bot} record={setupRecord} />
 									</div>
 								) : undefined}
 								openDocked
+								// Nothing can be sent while the setup questions are open.
+								composerLockedPlaceholder={setupActive ? t("bots.setup.composerLocked") : undefined}
 							/>
+							</LiveWorkingMarkOverride.Provider>
 						) : (
 							<Notice>{t("bots.loading")}</Notice>
 						)}

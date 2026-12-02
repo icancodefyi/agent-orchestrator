@@ -58,7 +58,7 @@ describe("BotSetup", () => {
 		latest = {};
 	});
 
-	it("greets by name and asks the role first, with the four choices and their one-line descriptions", () => {
+	it("greets by name and asks the role first, with three lettered choices and Add later below them", () => {
 		render(<Harness />);
 		expect(screen.getByText("Hi, I'm Bot 2. Two quick questions and I'll get to work.")).toBeInTheDocument();
 		const card = screen.getByRole("group", { name: "What role should I take on?" });
@@ -67,7 +67,7 @@ describe("BotSetup", () => {
 			"AOrchestratorPlans and manages long-running work across your repos",
 			"BQuick tasksRuns short tasks and brings the result back here",
 			"CSomething else",
-			"DAdd later",
+			"Add later",
 		]);
 		expect(card).not.toHaveTextContent(/Specialist|Quick helper/);
 	});
@@ -83,15 +83,9 @@ describe("BotSetup", () => {
 		expect(within(answers).getByRole("button", { name: "Change" })).toBeInTheDocument();
 		const card = screen.getByRole("group", { name: "Which repos should I work in?" });
 		const choices = within(card).getAllByRole("button").map((button) => button.textContent);
-		expect(choices[3]).toContain("web");
-		expect(choices[3]).toContain("Last used");
-		expect(choices[4]).toContain("api");
-		expect(choices.slice(0, 3)).toEqual([
-			expect.stringContaining("Open a local folder"),
-			expect.stringContaining("Clone a repo"),
-			expect.stringContaining("Add later"),
-		]);
-		expect(choices.at(-1)).toBe("Continue");
+		expect(choices[0]).toBe("AwebLast used");
+		expect(choices[1]).toBe("Bapi");
+		expect(choices.slice(2)).toEqual(["Open a local folder", "Clone a repo", "Add later", "Continue"]);
 	});
 
 	it("lets any role pick several repos, from the list and a local folder, then Continue", async () => {
@@ -108,14 +102,11 @@ describe("BotSetup", () => {
 		expect(latest).toMatchObject({ repos: { names: ["web", "new"] }, done: true });
 	});
 
-	it("opens the clone dialog from Clone a repo, by click or letter", async () => {
+	it("opens the clone dialog from Clone a repo", async () => {
 		render(<Harness initial={{ role: { role: "quick" } }} />);
 		const card = screen.getByRole("group", { name: "Which repos should I work in?" });
 		await userEvent.click(within(card).getByRole("button", { name: /Clone a repo/ }));
 		expect(openClone).toHaveBeenCalledTimes(1);
-		card.focus();
-		await userEvent.keyboard("b");
-		expect(openClone).toHaveBeenCalledTimes(2);
 	});
 
 	it("answers by letter key, and with the arrows and Enter", async () => {
@@ -152,25 +143,24 @@ describe("BotSetup", () => {
 		expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 	});
 
-	it("keeps the letters on the repo actions and lists the repos after them, saying more can be picked", async () => {
+	it("letters the repos, picks one by its letter, and says more can be picked", async () => {
 		render(<Harness initial={{ role: { role: "quick" } }} />);
 		const card = screen.getByRole("group", { name: "Which repos should I work in?" });
-		const rows = within(card).getAllByRole("button").map((button) => button.textContent ?? "");
-		expect(rows.slice(0, 3)).toEqual(["AOpen a local folder", "BClone a repo", "CAdd later"]);
-		expect(rows[3]).toMatch(/web/);
-		expect(within(card).getByText("Your repos")).toBeInTheDocument();
-		expect(within(card).queryByText("You can pick more than one.")).not.toBeInTheDocument();
-		await userEvent.click(within(card).getByRole("button", { name: /web/ }));
-		expect(within(card).getAllByRole("button")[0]).toHaveTextContent("AOpen a local folder");
-		expect(within(card).getByText("You can pick more than one.")).toBeInTheDocument();
-		await userEvent.keyboard("c");
+		expect(within(card).getByText("Pick one or more.")).toBeInTheDocument();
+		const api = within(card).getByRole("button", { name: /api/ });
+		expect(api).toHaveAttribute("aria-pressed", "false");
+		card.focus();
+		await userEvent.keyboard("b");
+		expect(api).toHaveAttribute("aria-pressed", "true");
+		await userEvent.click(within(card).getByRole("button", { name: "Add later" }));
 		expect(latest).toMatchObject({ repos: { later: true } });
 	});
 
-	it("shows an answer on the left, before its Change", () => {
+	it("shows an answer with its letter on the left, before its Change", () => {
 		render(<Harness initial={{ role: { role: "orchestrator" } }} />);
 		const answer = screen.getByRole("list", { name: "Setup answers" }).querySelector("[data-setup-record='role'] div");
-		expect(answer?.firstElementChild).toHaveTextContent("Orchestrator");
+		expect(answer?.children[0]).toHaveTextContent("A");
+		expect(answer?.children[1]).toHaveTextContent("Orchestrator");
 		expect(answer?.lastElementChild).toHaveTextContent("Change");
 	});
 

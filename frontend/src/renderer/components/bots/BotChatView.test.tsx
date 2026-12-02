@@ -80,7 +80,7 @@ const bot: Bot = {
 	updatedAt: "2026-11-01T00:00:00Z",
 };
 
-type SurfaceProps = { welcomeHeading?: string; welcomePrompts?: boolean; composerTray?: unknown; timelineStart?: unknown; openDocked?: boolean };
+type SurfaceProps = { welcomeHeading?: string; welcomePrompts?: boolean; composerTray?: unknown; timelineStart?: unknown; openDocked?: boolean; composerLockedPlaceholder?: string };
 const lastSurface = () => surface.mock.lastCall?.[0] as SurfaceProps;
 
 describe("BotChatView", () => {
@@ -117,11 +117,11 @@ describe("BotChatView", () => {
 		expect(screen.queryByTestId("panel")).not.toBeInTheDocument();
 	});
 
-	it("asks a new bot's setup inside its chat, docked", () => {
+	it("asks a new bot's setup inside its chat, docked, with nothing to send until it is answered", () => {
 		state.last = { isSuccess: true, data: null };
 		render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
 		expect(screen.getByTestId("chat")).toContainElement(screen.getByTestId("setup"));
-		expect(lastSurface()).toMatchObject({ openDocked: true });
+		expect(lastSurface()).toMatchObject({ openDocked: true, composerLockedPlaceholder: "Answer the setup questions first" });
 		expect(screen.queryByRole("button", { name: "overview" })).not.toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Hide overview" })).not.toBeInTheDocument();
 		expect(JSON.parse(window.localStorage.getItem("ao.bots.setup.b1") ?? "null")).toEqual({});
@@ -145,6 +145,7 @@ describe("BotChatView", () => {
 		expect(lastSurface().composerTray).toBeTruthy();
 		// It stays the chat: docked composer, no welcome page, the greeting and answers on top.
 		expect(lastSurface()).toMatchObject({ openDocked: true });
+		expect(lastSurface().composerLockedPlaceholder).toBeUndefined();
 		expect(screen.getByTestId("chat")).toContainElement(screen.getByTestId("greeting"));
 		expect(screen.getByTestId("chat")).toContainElement(screen.getByTestId("records"));
 		expect(screen.getByRole("button", { name: "overview" })).toBeInTheDocument();

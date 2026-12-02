@@ -1307,6 +1307,12 @@ export function LiveWorkingMark() {
 	return <ResponseSpinner />;
 }
 
+/**
+ * Stands in for the live row's loader in a chat with a face of its own (a bot's
+ * chat: its mascot). The label and its shimmer stay as they are.
+ */
+export const LiveWorkingMarkOverride = createContext<ReactNode>(undefined);
+
 export function formatTime(iso: string): string {
 	const parsed = new Date(iso);
 	return Number.isNaN(parsed.getTime()) ? "" : timeFormatter.format(parsed);
@@ -1963,6 +1969,7 @@ export function LiveResponseStatus({ entranceKey, startedAt, startupLabel, faile
 	const { t } = useTranslation();
 	const reducedMotion = useReducedMotion();
 	const labelId = useId();
+	const markOverride = useContext(LiveWorkingMarkOverride);
 	// Setup and a provider retry still say so first; a compaction is the work.
 	const compacting = Boolean(compaction && !startupLabel && !reconnect);
 	// Per step: the row stays one line, even while the step prints, until the reader
@@ -2006,8 +2013,8 @@ export function LiveResponseStatus({ entranceKey, startedAt, startupLabel, faile
 	const rowClass = "-mx-1 flex h-7 select-none items-center gap-2 px-1 py-0";
 	const row = (
 		<>
-			<span aria-hidden="true" className={STEP_MARK_SLOT_CLASS}>
-				{failed ? <X className="size-3 text-destructive" /> : <LiveWorkingMark />}
+			<span aria-hidden="true" className={markOverride && !failed ? "flex shrink-0 items-center" : STEP_MARK_SLOT_CLASS}>
+				{failed ? <X className="size-3 text-destructive" /> : markOverride ?? <LiveWorkingMark />}
 			</span>
 			<span
 				id={labelId}

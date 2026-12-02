@@ -83,14 +83,16 @@ function BotOnboardingDialog() {
 			<div className="flex justify-center">
 				<BotColorPicker value={color} onChange={setColor} />
 			</div>
-			<div className="flex items-center gap-2 rounded-xl bg-black/20 p-1.5 pl-1">
+			<div className="flex items-center gap-2">
 				<Input
 					aria-label={t("bots.name")}
 					value={name}
 					maxLength={64}
 					autoFocus
 					onChange={(event) => setName(event.target.value)}
-					className="h-9 flex-1 border-0 bg-transparent shadow-none focus-visible:ring-0"
+					// Out of the shared field style, so no edge or ring shows, even while typing.
+					data-field="none"
+					className="h-9 flex-1 border-0 shadow-none focus-visible:ring-0"
 				/>
 				<Button variant="primary" disabled={busy || agentLoading || !name.trim()} onClick={() => void submit()}>{t("bots.onboarding.create")}</Button>
 			</div>
