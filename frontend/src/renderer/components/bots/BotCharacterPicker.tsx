@@ -81,8 +81,10 @@ export function BotCharacterPicker({ color, value, onChange, size = "lg", disabl
 					<ChevronLeft aria-hidden="true" />
 				</Button>
 				{side(previous)}
-				<div className={cn("flex shrink-0 items-center justify-center", dims.tile)}>
-					<BotMascot color={color} character={value} className={dims.current} />
+				<div className={cn("relative flex shrink-0 items-end justify-center pb-2", dims.tile)}>
+					{/* The same oval shadow as the large picker, scaled to this size. */}
+					<span aria-hidden="true" className="absolute bottom-1.5 h-2.5 w-[4.25rem] rounded-[50%]" style={{ backgroundColor: `color-mix(in oklch, ${botColorVar(color)} 42%, black)` }} />
+					<BotMascot color={color} character={value} className={cn("relative", dims.current)} />
 				</div>
 				{side(next)}
 				<Button type="button" variant="quiet" size="icon-sm" shape="pill" disabled={disabled} aria-label={t("bots.character.next")} onClick={() => onChange(next)}>

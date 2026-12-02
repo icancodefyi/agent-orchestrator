@@ -25,7 +25,8 @@ import { BotRepoTray } from "./BotRepoTray";
 import { BotSetup, BotSetupGreeting, BotSetupRecords } from "./BotSetup";
 
 // The bot panel uses a session panel's rail, but keeps a width of its own.
-const SIZING = { ...inspectorSizing("summary"), storageKey: "ao.bots.panelWidthPx" };
+// A little wider than a session panel's 500px by default.
+const SIZING = { ...inspectorSizing("summary"), defaultWidth: 560, storageKey: "ao.bots.panelWidthPx" };
 const OVERVIEW_HIDDEN_KEY = "ao.bots.overviewHidden";
 
 function readOverviewHidden() {
@@ -147,6 +148,8 @@ export function BotChatView({ botId, panelOpen, onPanelOpenChange }: {
 								<ListTodo aria-hidden="true" />
 							</Button>
 						)}
+						{/* Hidden, with the composer, while the setup questions are open. */}
+						{setupActive ? null : (
 						<Button
 							variant="quiet"
 							size="icon-sm"
@@ -160,6 +163,7 @@ export function BotChatView({ botId, panelOpen, onPanelOpenChange }: {
 						>
 							<PanelRight aria-hidden="true" />
 						</Button>
+						)}
 					</div>
 				}
 			/>
