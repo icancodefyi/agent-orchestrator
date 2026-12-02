@@ -1280,7 +1280,8 @@ export const Sidebar = memo(function Sidebar({
 						<BotsSidebarRail
 							renderBot={({ bot, active, open }) => (
 								<SidebarMenuItem key={bot.id}>
-									<SidebarTopNavRow active={active} icon={<BotMascot color={bot.color} size="xs" />} label={bot.name} onClick={open} tooltip={bot.name} />
+									{/* 18px: the face is wider than tall, so it draws as wide as the 16px icons. */}
+									<SidebarTopNavRow active={active} icon={<BotMascot color={bot.color} size="xs" className="!size-[18px]" />} label={bot.name} onClick={open} tooltip={bot.name} />
 								</SidebarMenuItem>
 							)}
 						/>
