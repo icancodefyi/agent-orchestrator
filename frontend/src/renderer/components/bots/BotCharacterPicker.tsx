@@ -1,14 +1,14 @@
 import { ChevronLeft, ChevronRight } from "@/components/app-icons";
 import type { KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { BOT_CHARACTERS, BOT_CHARACTER_LABEL_KEYS, type BotCharacter } from "../../lib/bot-palette";
+import { BOT_CHARACTERS, BOT_CHARACTER_LABEL_KEYS, type BotCharacter, botColorVar } from "../../lib/bot-palette";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { BotMascot } from "./BotMascot";
 
 const SIZES = {
-	// The pop-up that makes the first bot.
-	lg: { current: "size-[5.5rem]", side: "size-12", tile: "size-[7.75rem]", sideTile: "size-[4.25rem]" },
+	// The pop-up that makes a bot: a stage with the character large over its shadow.
+	lg: { current: "h-[8.1rem] w-[9.5rem]", side: "size-12", tile: "h-[10rem] w-[11rem]", sideTile: "size-16" },
 	// The look popover on a bot's page and in its details.
 	md: { current: "size-16", side: "size-9", tile: "size-[5.75rem]", sideTile: "size-[3.25rem]" },
 } as const;
@@ -53,6 +53,27 @@ export function BotCharacterPicker({ color, value, onChange, size = "lg", disabl
 			<BotMascot color={color} character={character} className={dims.side} />
 		</button>
 	);
+	if (size === "lg") {
+		return (
+			<div className="flex w-full flex-col items-center gap-5">
+				<div role="group" aria-label={t("bots.character")} className="flex w-full items-center justify-between gap-1" onKeyDown={onKeyDown}>
+					<Button type="button" variant="quiet" size="icon-sm" shape="pill" className="size-9 shrink-0 border border-border" disabled={disabled} aria-label={t("bots.character.previous")} onClick={() => onChange(previous)}>
+						<ChevronLeft aria-hidden="true" />
+					</Button>
+					{side(previous)}
+					<div className={cn("relative flex shrink-0 items-end justify-center pb-3", dims.tile)}>
+						<span aria-hidden="true" className="absolute bottom-1 h-5 w-[10rem] rounded-[50%]" style={{ backgroundColor: `color-mix(in oklch, ${botColorVar(color)} 42%, black)` }} />
+						<BotMascot color={color} character={value} className={cn("relative", dims.current)} />
+					</div>
+					{side(next)}
+					<Button type="button" variant="quiet" size="icon-sm" shape="pill" className="size-9 shrink-0 border border-border" disabled={disabled} aria-label={t("bots.character.next")} onClick={() => onChange(next)}>
+						<ChevronRight aria-hidden="true" />
+					</Button>
+				</div>
+				<span aria-live="polite" className="font-[family-name:Silkscreen] text-base font-bold uppercase tracking-[0.12em] text-foreground">{t(BOT_CHARACTER_LABEL_KEYS[value].name)}</span>
+			</div>
+		);
+	}
 	return (
 		<div className="flex flex-col items-center gap-1.5">
 			<div role="group" aria-label={t("bots.character")} className="flex items-center justify-center gap-2" onKeyDown={onKeyDown}>

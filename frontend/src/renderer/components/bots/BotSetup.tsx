@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { type Bot, botRepoInputs, useBots, useReplaceBotRepos, useUpdateBot } from "../../hooks/useBots";
 import { useWorkspaceQuery } from "../../hooks/useWorkspaceQuery";
 import { apiErrorMessage } from "../../lib/api-client";
-import { BOT_CHARACTER_LABEL_KEYS, parseBotLook } from "../../lib/bot-palette";
 import {
 	BOT_ROLE_HINT_KEYS,
 	BOT_ROLE_LABEL_KEYS,
@@ -29,7 +28,7 @@ import { cn } from "../../lib/utils";
 import { CLOUD_PROJECT_KIND, STANDALONE_WORKSPACE_ID } from "../../types/workspace";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { BotLookPopover } from "./BotLookPopover";
+import { BotMascot } from "./BotMascot";
 import { useBotRepoAdding } from "./BotRepoAdder";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
@@ -269,12 +268,26 @@ function QuestionCard({ question, choices: given, busy, error, footer, listLabel
 	);
 }
 
+/** The bot's name and greeting, opening its setup and, once setup is done, its chat. */
+export function BotSetupGreeting({ bot }: { bot: Bot }) {
+	const { t } = useTranslation();
+	return (
+		<>
+			<p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+				<BotMascot color={bot.color} size="sm" />
+				{bot.name}
+			</p>
+			<p className="text-sm text-foreground">{t("bots.setup.intro", { name: bot.name })}</p>
+		</>
+	);
+}
+
 /**
- * A new bot's page while it is being set up: its look and name, a greeting,
- * then its questions one at a time (its role, then its repos),
- * each answered question kept as a record with Change. Answers save to the bot
- * through the API and are never sent to it as messages. The last answer marks
- * the setup done, which turns the page into the bot's chat.
+ * A new bot's setup, asked at the top of its chat as the bot's first message:
+ * its name and a greeting, then its questions one at a time (its role, then
+ * its repos), each answered question kept as a record with Change. Answers
+ * save to the bot through the API and are never sent to it as messages. The
+ * last answer marks the setup done; the chat stays as it is.
  */
 export function BotSetup({ bot, record, onRecord }: {
 	bot: Bot;
@@ -291,7 +304,6 @@ export function BotSetup({ bot, record, onRecord }: {
 	// Only the question's wording depends on the role: every bot can pick several repos.
 	const coordinates = botRoleWorksInSeveralRepos(setupRole(record));
 	const busy = update.isPending || replaceRepos.isPending;
-	const { character } = parseBotLook(bot.color);
 
 	const projects = useMemo(
 		() => workspaces
@@ -381,37 +393,21 @@ export function BotSetup({ bot, record, onRecord }: {
 	}
 
 	return (
-		<div className="flex h-full min-h-0 flex-col" data-bot-setup="">
-			<div className="min-h-0 flex-1 overflow-y-auto px-4 py-8">
-				<div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
-					<div className="flex flex-col items-center gap-1 text-center">
-						<BotLookPopover
-							name={bot.name}
-							look={bot.color}
-							size="lg"
-							mascotClassName="size-16"
-							disabled={update.isPending}
-							onChange={(color) => update.mutate({ botId: bot.id, color })}
-						/>
-						<h2 className="text-lg font-semibold text-foreground">{bot.name}</h2>
-						<span className="text-xs text-muted-foreground">{t(BOT_CHARACTER_LABEL_KEYS[character].name)}</span>
-					</div>
-					<p className="text-sm text-foreground">{t("bots.setup.intro", { name: bot.name })}</p>
-					<BotSetupRecords record={record} disabled={busy} onChange={(answered) => onRecord(reopenSetupStep(record, answered))} />
-					{step ? (
-						<QuestionCard
-							question={step === "role" ? t("bots.setup.roleQuestion") : coordinates ? t("bots.setup.reposQuestion") : t("bots.setup.repoQuestion")}
-							choices={choices}
-							busy={busy}
-							error={error}
-							footer={footer}
-							listLabel={step === "repos" ? t("bots.setup.yourRepos") : undefined}
-							listHint={step === "repos" && picked.length > 0 ? t("bots.setup.pickMore") : undefined}
-						/>
-					) : null}
-					{adding.elements}
-				</div>
-			</div>
+		<div className="flex flex-col gap-4" data-bot-setup="">
+			<BotSetupGreeting bot={bot} />
+			<BotSetupRecords record={record} disabled={busy} onChange={(answered) => onRecord(reopenSetupStep(record, answered))} />
+			{step ? (
+				<QuestionCard
+					question={step === "role" ? t("bots.setup.roleQuestion") : coordinates ? t("bots.setup.reposQuestion") : t("bots.setup.repoQuestion")}
+					choices={choices}
+					busy={busy}
+					error={error}
+					footer={footer}
+					listLabel={step === "repos" ? t("bots.setup.yourRepos") : undefined}
+					listHint={step === "repos" && picked.length > 0 ? t("bots.setup.pickMore") : undefined}
+				/>
+			) : null}
+			{adding.elements}
 		</div>
 	);
 }

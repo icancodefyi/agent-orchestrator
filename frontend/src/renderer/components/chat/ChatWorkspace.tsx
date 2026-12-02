@@ -6158,8 +6158,9 @@ export function Timeline({
 	}
 
 	// With older pages to read, the list stays: its "Load earlier messages" and
-	// the fill that reads them live here, even before a row has loaded.
-	if (timelineItems.length === 0 && !messageEdit && !turn && !showStartup && !hasOlder) {
+	// the fill that reads them live here, even before a row has loaded. So does
+	// what is shown before the first message (a bot's setup answers).
+	if (timelineItems.length === 0 && !messageEdit && !turn && !showStartup && !hasOlder && !timelineStart) {
 		return null;
 	}
 

@@ -5667,6 +5667,7 @@
 	"bots.character": "Personagem",
 	"bots.character.previous": "Personagem anterior",
 	"bots.character.next": "Próximo personagem",
+	"bots.character.count": "{{current}} / {{total}}",
 	"bots.character.conductor.name": "Maestro",
 	"bots.character.drummer.name": "Baterista",
 	"bots.character.trumpeter.name": "Trompetista",

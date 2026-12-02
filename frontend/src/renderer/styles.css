@@ -3,6 +3,7 @@
 @import "../styles/tokens.css";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
+@import "@fontsource/silkscreen/700.css";
 @import "./components/artifact-document.css";
 @import "./components/ui/button.css";
 @import "./components/ui/switch.css";

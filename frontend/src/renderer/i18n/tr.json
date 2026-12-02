@@ -5943,6 +5943,7 @@
 	"bots.character": "Karakter",
 	"bots.character.previous": "Önceki karakter",
 	"bots.character.next": "Sonraki karakter",
+	"bots.character.count": "{{current}} / {{total}}",
 	"bots.character.conductor.name": "Şef",
 	"bots.character.drummer.name": "Davulcu",
 	"bots.character.trumpeter.name": "Trompetçi",

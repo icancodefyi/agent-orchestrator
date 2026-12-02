@@ -5496,6 +5496,7 @@
 	"bots.character": "캐릭터",
 	"bots.character.previous": "이전 캐릭터",
 	"bots.character.next": "다음 캐릭터",
+	"bots.character.count": "{{current}} / {{total}}",
 	"bots.character.conductor.name": "지휘자",
 	"bots.character.drummer.name": "드러머",
 	"bots.character.trumpeter.name": "트럼펫 연주자",

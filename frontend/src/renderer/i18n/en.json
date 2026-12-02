@@ -5479,6 +5479,7 @@
 	"bots.character": "Character",
 	"bots.character.previous": "Previous character",
 	"bots.character.next": "Next character",
+	"bots.character.count": "{{current}} / {{total}}",
 	"bots.character.conductor.name": "Conductor",
 	"bots.character.drummer.name": "Drummer",
 	"bots.character.trumpeter.name": "Trumpeter",

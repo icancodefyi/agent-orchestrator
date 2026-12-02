@@ -16,13 +16,12 @@ import { noDragStyle, PageTopbar } from "../PageTopbar";
 import { inspectorMaxWidthCss } from "../../lib/inspector-width";
 import { INSPECTOR_SPRING_EASING, INSPECTOR_SPRING_MS, SessionInspectorRail, inspectorSizing } from "../SessionInspectorRail";
 import { Button } from "../ui/button";
-import { useSidebar } from "../ui/sidebar";
 import { BotLookPopover } from "./BotLookPopover";
 import { BotMascot } from "./BotMascot";
 import { BotOverviewCard, type BotPanelSection } from "./BotOverviewCard";
 import { BotPanel } from "./BotPanel";
 import { BotRepoTray } from "./BotRepoTray";
-import { BotSetup, BotSetupRecords } from "./BotSetup";
+import { BotSetup, BotSetupGreeting, BotSetupRecords } from "./BotSetup";
 
 // The bot panel uses a session panel's rail, but keeps a width of its own.
 const SIZING = { ...inspectorSizing("summary"), storageKey: "ao.bots.panelWidthPx" };
@@ -50,36 +49,6 @@ function useOverviewHidden(): [boolean, (hidden: boolean) => void] {
 	return [hidden, set];
 }
 
-/**
- * Hides the sidebar while `active` (a bot's first page) and brings it back
- * once that ends, if this page was what hid it. Opening the sidebar by hand
- * in between is left alone. It reads the sidebar's latest state from a ref and
- * runs only when `active` changes (and on leaving): the shell's setOpen toggles,
- * and a stale one run on every sidebar change shut the sidebar again right
- * after the user opened it.
- */
-function useSidebarHiddenWhile(active: boolean) {
-	const sidebar = useSidebar();
-	const latest = useRef(sidebar);
-	latest.current = sidebar;
-	const hidIt = useRef(false);
-	useEffect(() => {
-		const { open, setOpen } = latest.current;
-		if (active && open && !hidIt.current) {
-			hidIt.current = true;
-			setOpen(false);
-		}
-		if (!active && hidIt.current) {
-			hidIt.current = false;
-			if (!open) setOpen(true);
-		}
-	}, [active]);
-	useEffect(() => () => {
-		const { open, setOpen } = latest.current;
-		if (hidIt.current && !open) setOpen(true);
-	}, []);
-}
-
 function BotHeader({ bot }: { bot: Bot }) {
 	const repos = bot.repos.map((repo) => repo.name).join(", ");
 	return (
@@ -102,8 +71,9 @@ function Notice({ children, alert }: { children: string; alert?: boolean }) {
 /**
  * A bot's chat: the ordinary chat view on the bot's home session, under a
  * header with the bot's mascot, name and repos. A new bot (no messages, no
- * role) first shows its setup page, with the sidebar out of the way: its
- * questions, answered in place and saved to the bot, never sent to it. Once
+ * role) opens on its chat, which asks the setup questions as the bot's first
+ * message: answered in place and saved to
+ * the bot, never sent to it. Once
  * setup is done the page is the chat, with the answers at the top of the
  * thread, a small overview card at the right, and the details in the same
  * rail a session's panel uses. Only the user's messages and the bot's replies
@@ -145,7 +115,6 @@ export function BotChatView({ botId, panelOpen, onPanelOpenChange }: {
 	useEffect(() => {
 		if (setupActive && !setupRecord) setSetupRecord({});
 	}, [setupActive, setupRecord, setSetupRecord]);
-	useSidebarHiddenWhile(setupActive);
 	const [overviewHidden, setOverviewHidden] = useOverviewHidden();
 	const [focus, setFocus] = useState<BotPanelSection>();
 	const splitRef = useRef<HTMLDivElement | null>(null);
@@ -208,9 +177,7 @@ export function BotChatView({ botId, panelOpen, onPanelOpenChange }: {
 					<div className="relative min-w-0 flex-1">
 						{!homeSessionId ? (
 							<Notice alert>{t("bots.noHome")}</Notice>
-						) : setupActive && setupRecord ? (
-							<BotSetup bot={bot} record={setupRecord} onRecord={setSetupRecord} />
-						) : setupActive || setupUnknown ? (
+						) : (setupActive && !setupRecord) || setupUnknown ? (
 							<Notice>{t("bots.loading")}</Notice>
 						) : home ? (
 							<SessionChatSurface
@@ -221,7 +188,17 @@ export function BotChatView({ botId, panelOpen, onPanelOpenChange }: {
 								welcomeLead={<BotLookPopover name={bot.name} look={bot.color} disabled={update.isPending} onChange={(color) => update.mutate({ botId: bot.id, color })} />}
 								welcomePrompts={false}
 								composerTray={<BotRepoTray bot={bot} />}
-								timelineStart={setupRecord?.done ? <BotSetupRecords record={setupRecord} /> : undefined}
+								// The setup is asked in the chat itself, at the top of the thread, once
+								// the chat's "Setting up session" is done; afterwards its answers stay there.
+								timelineStart={setupActive && setupRecord && home.provisionState !== "provisioning" ? (
+									<BotSetup bot={bot} record={setupRecord} onRecord={setSetupRecord} />
+								) : setupRecord?.done ? (
+									<div className="flex flex-col gap-4">
+										<BotSetupGreeting bot={bot} />
+										<BotSetupRecords record={setupRecord} />
+									</div>
+								) : undefined}
+								openDocked
 							/>
 						) : (
 							<Notice>{t("bots.loading")}</Notice>

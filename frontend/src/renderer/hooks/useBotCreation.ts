@@ -80,20 +80,10 @@ export function useQuickCreateBot() {
 }
 
 /**
- * The + entry: the guided onboarding for the first bot, quick create after
- * that. Always available, whatever other bots are doing.
+ * The + entry: the pop-up (character, colour and name) every time, which then
+ * opens the new bot's chat. Always available, whatever other bots are doing.
  */
 export function useStartBotCreation() {
-	const queryClient = useQueryClient();
-	const quick = useQuickCreateBot();
-	const start = async () => {
-		const bots = await queryClient.fetchQuery({ ...botsQueryOptions, staleTime: 0 }).catch(() => undefined);
-		const creating = useBotPendingStore.getState().creating.length > 0;
-		if (!creating && (!bots || bots.length === 0)) {
-			openBotOnboarding();
-			return;
-		}
-		await quick.quickCreate();
-	};
-	return { start, error: quick.error };
+	const start = async () => openBotOnboarding();
+	return { start };
 }

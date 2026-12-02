@@ -137,6 +137,7 @@ export const SessionChatSurface = memo(function SessionChatSurface({
 	welcomePrompts,
 	composerTray,
 	timelineStart,
+	openDocked,
 }: {
 	/**
 	 * Keeps only the timeline items this returns true for, such as a bot's chat
@@ -153,6 +154,8 @@ export const SessionChatSurface = memo(function SessionChatSurface({
 	composerTray?: ReactNode;
 	/** Shown before the first message, such as a bot's setup answers. */
 	timelineStart?: ReactNode;
+	/** Opens with the composer docked at the bottom even while the chat is empty, so no welcome page shows (a bot's chat). */
+	openDocked?: boolean;
 	/** The switch to the terminal view, for states without the tab strip and its menu, and its error. */
 	interfaceSwitch?: { control: ReactNode; errorNotice?: ReactNode };
 	sideChatContainer?: HTMLDivElement | null;
@@ -842,7 +845,7 @@ export const SessionChatSurface = memo(function SessionChatSurface({
 				// A stand-in is on screen until the conversation is read; an existing
 				// session may hold messages, so its composer opens docked. One still
 				// being created has none and opens centered, like the start before it.
-				historyUnread={!conversationShown && !renderShellFallback && session.provisionState !== "provisioning"}
+				historyUnread={openDocked || (!conversationShown && !renderShellFallback && session.provisionState !== "provisioning")}
 				agentResuming={agentResuming}
 				hasOlder={hasOlder}
 				loadingOlder={isLoadingOlder}

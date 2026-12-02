@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bot } from "../../hooks/useBots";
 
-const { state, navigate, surface, update, sidebar, leaveBot } = vi.hoisted(() => ({
+const { state, navigate, surface, update, leaveBot } = vi.hoisted(() => ({
 	state: {
 		enabled: true,
 		settings: {} as object | undefined,
@@ -16,7 +16,6 @@ const { state, navigate, surface, update, sidebar, leaveBot } = vi.hoisted(() =>
 	navigate: vi.fn(),
 	surface: vi.fn(),
 	update: vi.fn(),
-	sidebar: { open: true, setOpen: vi.fn() },
 	leaveBot: vi.fn(),
 }));
 
@@ -31,12 +30,11 @@ vi.mock("../../hooks/useBots", async (importOriginal) => ({
 	useBotSessions: () => ({ data: state.sessions }),
 	useUpdateBot: () => ({ mutate: update, isPending: false }),
 }));
-vi.mock("../ui/sidebar", () => ({ useSidebar: () => ({ open: sidebar.open, setOpen: sidebar.setOpen }) }));
 vi.mock("../../hooks/useWorkspaceQuery", () => ({ useWorkspaceSession: () => ({ data: state.home }) }));
 vi.mock("../chat/SessionChatSurface", () => ({
-	SessionChatSurface: (props: { session: { id: string } }) => {
+	SessionChatSurface: (props: { session: { id: string }; timelineStart?: React.ReactNode }) => {
 		surface(props);
-		return <div data-testid="chat">{props.session.id}</div>;
+		return <div data-testid="chat">{props.session.id}{props.timelineStart}</div>;
 	},
 }));
 vi.mock("../PageTopbar", () => ({
@@ -57,6 +55,7 @@ vi.mock("./BotSetup", () => ({
 			<button type="button" onClick={() => onRecord({ role: { role: "quick" }, repos: { names: ["web"] }, done: true })}>finish setup</button>
 		</div>
 	),
+	BotSetupGreeting: () => <p data-testid="greeting" />,
 	BotSetupRecords: () => <ol data-testid="records" />,
 }));
 vi.mock("./BotLookPopover", () => ({ BotLookPopover: () => <span>look</span> }));
@@ -81,7 +80,7 @@ const bot: Bot = {
 	updatedAt: "2026-11-01T00:00:00Z",
 };
 
-type SurfaceProps = { welcomeHeading?: string; welcomePrompts?: boolean; composerTray?: unknown; timelineStart?: unknown };
+type SurfaceProps = { welcomeHeading?: string; welcomePrompts?: boolean; composerTray?: unknown; timelineStart?: unknown; openDocked?: boolean };
 const lastSurface = () => surface.mock.lastCall?.[0] as SurfaceProps;
 
 describe("BotChatView", () => {
@@ -90,8 +89,6 @@ describe("BotChatView", () => {
 		surface.mockReset();
 		update.mockReset();
 		leaveBot.mockReset();
-		sidebar.open = true;
-		sidebar.setOpen = vi.fn();
 		state.error = null;
 		state.enabled = true;
 		state.settings = {};
@@ -120,33 +117,40 @@ describe("BotChatView", () => {
 		expect(screen.queryByTestId("panel")).not.toBeInTheDocument();
 	});
 
-	it("sets a new bot up on its page, with the sidebar hidden, and none of it goes to the chat", () => {
+	it("asks a new bot's setup inside its chat, docked", () => {
 		state.last = { isSuccess: true, data: null };
 		render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
-		expect(screen.getByTestId("setup")).toBeInTheDocument();
-		expect(surface).not.toHaveBeenCalled();
-		expect(sidebar.setOpen).toHaveBeenLastCalledWith(false);
+		expect(screen.getByTestId("chat")).toContainElement(screen.getByTestId("setup"));
+		expect(lastSurface()).toMatchObject({ openDocked: true });
 		expect(screen.queryByRole("button", { name: "overview" })).not.toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Hide overview" })).not.toBeInTheDocument();
 		expect(JSON.parse(window.localStorage.getItem("ao.bots.setup.b1") ?? "null")).toEqual({});
 	});
 
-	it("turns the page into the chat once setup is done, with the answers at the top of the thread", async () => {
+	it("waits for the chat's Setting up session to finish before asking", () => {
+		state.last = { isSuccess: true, data: null };
+		state.home = { id: "home-1", provisionState: "provisioning" };
+		render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
+		expect(screen.getByTestId("chat")).toBeInTheDocument();
+		expect(screen.queryByTestId("setup")).not.toBeInTheDocument();
+	});
+
+	it("keeps the chat once setup is done, with the answers at the top of the thread", async () => {
 		state.last = { isSuccess: true, data: null };
 		render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
-		sidebar.open = false;
 		await userEvent.click(screen.getByRole("button", { name: "finish setup" }));
 		expect(screen.queryByTestId("setup")).not.toBeInTheDocument();
 		expect(screen.getByTestId("chat")).toHaveTextContent("home-1");
 		expect(lastSurface()).toMatchObject({ welcomeHeading: "What should this bot take on?", welcomePrompts: false });
 		expect(lastSurface().composerTray).toBeTruthy();
-		render(<>{lastSurface().timelineStart as React.ReactNode}</>);
-		expect(screen.getByTestId("records")).toBeInTheDocument();
-		expect(sidebar.setOpen).toHaveBeenLastCalledWith(true);
+		// It stays the chat: docked composer, no welcome page, the greeting and answers on top.
+		expect(lastSurface()).toMatchObject({ openDocked: true });
+		expect(screen.getByTestId("chat")).toContainElement(screen.getByTestId("greeting"));
+		expect(screen.getByTestId("chat")).toContainElement(screen.getByTestId("records"));
 		expect(screen.getByRole("button", { name: "overview" })).toBeInTheDocument();
 	});
 
-	it("reopens a half-answered setup on its page even after the chat has messages", () => {
+	it("reopens a half-answered setup in the chat even after the chat has messages", () => {
 		window.localStorage.setItem("ao.bots.setup.b1", JSON.stringify({ role: { role: "orchestrator" } }));
 		render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
 		expect(screen.getByTestId("setup")).toBeInTheDocument();
@@ -167,23 +171,6 @@ describe("BotChatView", () => {
 		expect(screen.queryByTestId("setup")).not.toBeInTheDocument();
 		expect(surface).not.toHaveBeenCalled();
 		expect(screen.getByRole("status")).toHaveTextContent("Loading bot…");
-	});
-
-	it("lets the sidebar be opened by hand on the bot's page, and leaves it open", () => {
-		state.last = { isSuccess: true, data: null };
-		const hide = sidebar.setOpen;
-		const { rerender } = render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
-		expect(hide).toHaveBeenCalledExactlyOnceWith(false);
-		// The shell hands out a new setOpen on every change, closed and then opened by hand.
-		sidebar.open = false;
-		const whileClosed = (sidebar.setOpen = vi.fn());
-		rerender(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
-		sidebar.open = true;
-		const whileOpen = (sidebar.setOpen = vi.fn());
-		rerender(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
-		expect(hide).toHaveBeenCalledTimes(1);
-		expect(whileClosed).not.toHaveBeenCalled();
-		expect(whileOpen).not.toHaveBeenCalled();
 	});
 
 	it("goes back where the user was when the bot is gone, with no loading or error line", () => {

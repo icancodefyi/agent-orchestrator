@@ -6,11 +6,12 @@ import { useBots, useCreateBot } from "../../hooks/useBots";
 import { useBotsExperience } from "../../hooks/useBotsExperience";
 import { botAgentSettings, useDefaultBotAgent } from "../../hooks/useDefaultBotAgent";
 import { apiErrorMessage } from "../../lib/api-client";
-import { type BotCharacter, DEFAULT_BOT_CHARACTER, botLookToken, nextBotColor } from "../../lib/bot-palette";
+import { BOT_CHARACTERS, type BotCharacter, DEFAULT_BOT_CHARACTER, botLookToken, nextBotColor } from "../../lib/bot-palette";
 import { nextBotName } from "../../lib/bots";
 import { closeBotOnboarding, useBotOnboardingStore } from "../../stores/bot-onboarding-store";
 import { Button } from "../ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
+import { CloseButton } from "../ui/close-button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { BotCharacterPicker } from "./BotCharacterPicker";
 import { BotColorPicker } from "./BotColorPicker";
@@ -70,28 +71,30 @@ function BotOnboardingDialog() {
 	};
 
 	return (
-		<DialogContent className="max-w-[29rem] gap-5 px-5 pt-4 pb-5">
-			<DialogHeader>
-				<DialogTitle className="text-md">{t("bots.onboarding.identityTitle")}</DialogTitle>
+		<DialogContent showCloseButton={false} className="max-w-[32rem] gap-4 rounded-[1.25rem] bg-popover px-4 pt-6 pb-4 text-popover-foreground">
+			<CloseButton floating aria-label={t("common.close")} onClick={closeBotOnboarding} />
+			<DialogHeader className="items-center text-center">
+				<DialogTitle className="font-[family-name:Silkscreen] text-lg font-bold uppercase tracking-[0.16em]">{t("bots.onboarding.identityTitle")}</DialogTitle>
+				<p className="text-sm tabular-nums text-muted-foreground">{t("bots.character.count", { current: BOT_CHARACTERS.indexOf(character) + 1, total: BOT_CHARACTERS.length })}</p>
 			</DialogHeader>
-			<div className="flex flex-col items-center gap-3.5">
+			<div className="rounded-2xl bg-black/60 px-3 pt-10 pb-6">
 				<BotCharacterPicker color={look} value={character} onChange={setCharacter} />
+			</div>
+			<div className="flex justify-center">
 				<BotColorPicker value={color} onChange={setColor} />
 			</div>
-			<div className="flex flex-col gap-1.5">
-				<label htmlFor="bot-onboarding-name" className="text-sm font-medium">{t("bots.name")}</label>
+			<div className="flex items-center gap-2 rounded-xl bg-black/20 p-1.5 pl-1">
 				<Input
-					id="bot-onboarding-name"
+					aria-label={t("bots.name")}
 					value={name}
 					maxLength={64}
 					autoFocus
 					onChange={(event) => setName(event.target.value)}
+					className="h-9 flex-1 border-0 bg-transparent shadow-none focus-visible:ring-0"
 				/>
+				<Button variant="primary" disabled={busy || agentLoading || !name.trim()} onClick={() => void submit()}>{t("bots.onboarding.create")}</Button>
 			</div>
 			{error ? <p role="alert" className="text-sm text-error">{error}</p> : null}
-			<DialogFooter className="flex-row justify-end">
-				<Button variant="primary" disabled={busy || agentLoading || !name.trim()} onClick={() => void submit()}>{t("bots.onboarding.create")}</Button>
-			</DialogFooter>
 		</DialogContent>
 	);
 }

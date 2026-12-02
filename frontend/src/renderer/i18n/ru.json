@@ -5776,6 +5776,7 @@
 	"bots.character": "Персонаж",
 	"bots.character.previous": "Предыдущий персонаж",
 	"bots.character.next": "Следующий персонаж",
+	"bots.character.count": "{{current}} / {{total}}",
 	"bots.character.conductor.name": "Дирижёр",
 	"bots.character.drummer.name": "Барабанщик",
 	"bots.character.trumpeter.name": "Трубач",

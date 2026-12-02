@@ -5478,6 +5478,7 @@
 	"bots.character": "角色",
 	"bots.character.previous": "上一个角色",
 	"bots.character.next": "下一个角色",
+	"bots.character.count": "{{current}} / {{total}}",
 	"bots.character.conductor.name": "指挥",
 	"bots.character.drummer.name": "鼓手",
 	"bots.character.trumpeter.name": "小号手",

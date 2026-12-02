@@ -25,7 +25,7 @@ vi.mock("../stores/ui-store", () => ({ useUiStore: { getState: () => ({ showGlob
 
 import { useBotOnboardingStore } from "../stores/bot-onboarding-store";
 import { useBotPendingStore } from "../stores/bot-pending-store";
-import { useStartBotCreation } from "./useBotCreation";
+import { useQuickCreateBot, useStartBotCreation } from "./useBotCreation";
 
 function wrapper({ children }: { children: ReactNode }) {
 	return <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>;
@@ -54,8 +54,8 @@ describe("bot creation entry", () => {
 
 	it("quick creates with defaults after that, with no repo (its page asks), and opens its page with the panel closed", async () => {
 		state.bots = [{ id: "b1", name: "Bot 1", color: "red", repos: [repo] }];
-		const { result } = renderHook(() => useStartBotCreation(), { wrapper });
-		await act(() => result.current.start());
+		const { result } = renderHook(() => useQuickCreateBot(), { wrapper });
+		await act(() => result.current.quickCreate());
 		expect(create).toHaveBeenCalledWith({
 			name: "Bot 2",
 			color: "orange",
@@ -69,8 +69,8 @@ describe("bot creation entry", () => {
 	it("says so, with a toast, when no agent can run the bot", async () => {
 		state.bots = [{ id: "b1", name: "Bot 1", color: "red", repos: [] }];
 		state.agent = "";
-		const { result } = renderHook(() => useStartBotCreation(), { wrapper });
-		await act(() => result.current.start());
+		const { result } = renderHook(() => useQuickCreateBot(), { wrapper });
+		await act(() => result.current.quickCreate());
 		expect(create).not.toHaveBeenCalled();
 		expect(toast).toHaveBeenCalledWith(expect.stringContaining("No ready agent"), undefined, { tone: "error" });
 	});
@@ -79,13 +79,13 @@ describe("bot creation entry", () => {
 		state.bots = [{ id: "b1", name: "Bot 1", color: "red", repos: [] }];
 		const finish: Array<(bot: { id: string }) => void> = [];
 		create.mockImplementation(() => new Promise((resolve) => finish.push(resolve)));
-		const { result } = renderHook(() => useStartBotCreation(), { wrapper });
-		let first!: Promise<void>;
-		let second!: Promise<void>;
+		const { result } = renderHook(() => useQuickCreateBot(), { wrapper });
+		let first!: Promise<unknown>;
+		let second!: Promise<unknown>;
 		await act(async () => {
-			first = result.current.start();
+			first = result.current.quickCreate();
 			await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(1));
-			second = result.current.start();
+			second = result.current.quickCreate();
 			await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(2));
 		});
 		expect(useBotPendingStore.getState().creating.map(({ name, color }) => ({ name, color }))).toEqual([
@@ -102,12 +102,13 @@ describe("bot creation entry", () => {
 		expect(useBotPendingStore.getState().creating).toEqual([]);
 	});
 
-	it("starts a quick create, not the first-bot pop-up, while the first bot is still being created", async () => {
-		useBotPendingStore.setState({ creating: [{ key: "k1", name: "Bot 1", color: "blue" }] });
+	it("opens the pop-up every time, with bots already there or still being created", async () => {
+		state.bots = [{ id: "b1", name: "Bot 1", color: "red", repos: [repo] }];
+		useBotPendingStore.setState({ creating: [{ key: "k1", name: "Bot 2", color: "blue" }] });
 		const { result } = renderHook(() => useStartBotCreation(), { wrapper });
 		await act(() => result.current.start());
-		expect(useBotOnboardingStore.getState().open).toBe(false);
-		expect(create).toHaveBeenCalledWith(expect.objectContaining({ name: "Bot 2" }));
+		expect(useBotOnboardingStore.getState().open).toBe(true);
+		expect(create).not.toHaveBeenCalled();
 	});
 
 	it("leaves the user where they went if they moved on before the bot was ready", async () => {
@@ -116,8 +117,8 @@ describe("bot creation entry", () => {
 			router.state.location.href = "/sessions/s1";
 			return { id: "new-bot" };
 		});
-		const { result } = renderHook(() => useStartBotCreation(), { wrapper });
-		await act(() => result.current.start());
+		const { result } = renderHook(() => useQuickCreateBot(), { wrapper });
+		await act(() => result.current.quickCreate());
 		expect(navigate).not.toHaveBeenCalled();
 		expect(useBotPendingStore.getState().creating).toEqual([]);
 	});
@@ -125,8 +126,8 @@ describe("bot creation entry", () => {
 	it("drops the Creating… row and shows a toast when the create fails", async () => {
 		state.bots = [{ id: "b1", name: "Bot 1", color: "red", repos: [] }];
 		create.mockRejectedValue(new Error("boom"));
-		const { result } = renderHook(() => useStartBotCreation(), { wrapper });
-		await act(() => result.current.start());
+		const { result } = renderHook(() => useQuickCreateBot(), { wrapper });
+		await act(() => result.current.quickCreate());
 		expect(useBotPendingStore.getState().creating).toEqual([]);
 		expect(toast).toHaveBeenCalledWith(expect.any(String), undefined, { tone: "error" });
 		expect(navigate).not.toHaveBeenCalled();
@@ -135,8 +136,8 @@ describe("bot creation entry", () => {
 	it("tries the next name when the API says one is taken by a bot the list no longer shows", async () => {
 		state.bots = [{ id: "b1", name: "Bot 1", color: "red", repos: [] }];
 		create.mockRejectedValueOnce({ code: "BOT_NAME_EXISTS", message: "A bot named Bot 2 already exists." }).mockResolvedValueOnce({ id: "new-bot" });
-		const { result } = renderHook(() => useStartBotCreation(), { wrapper });
-		await act(() => result.current.start());
+		const { result } = renderHook(() => useQuickCreateBot(), { wrapper });
+		await act(() => result.current.quickCreate());
 		expect(create.mock.calls.map(([input]) => [input.name, input.color])).toEqual([["Bot 2", "orange"], ["Bot 3", "orange"]]);
 		expect(toast).not.toHaveBeenCalled();
 		expect(navigate).toHaveBeenCalledWith({ to: "/bots/$botId", params: { botId: "new-bot" }, search: {} });
@@ -146,8 +147,8 @@ describe("bot creation entry", () => {
 	it("gives up after a few taken names and says why", async () => {
 		state.bots = [{ id: "b1", name: "Bot 1", color: "red", repos: [] }];
 		create.mockRejectedValue({ code: "BOT_NAME_EXISTS", message: "A bot with that name already exists." });
-		const { result } = renderHook(() => useStartBotCreation(), { wrapper });
-		await act(() => result.current.start());
+		const { result } = renderHook(() => useQuickCreateBot(), { wrapper });
+		await act(() => result.current.quickCreate());
 		expect(create).toHaveBeenCalledTimes(5);
 		expect(toast).toHaveBeenCalledWith("A bot with that name already exists.", undefined, { tone: "error" });
 		expect(useBotPendingStore.getState().creating).toEqual([]);
