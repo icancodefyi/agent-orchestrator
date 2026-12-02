@@ -53,6 +53,25 @@ export function BotsSidebarSection({ renderHeader }: { renderHeader: (props: Bot
 	return <BotsSection renderHeader={renderHeader} />;
 }
 
+/**
+ * The bots as faces only, for the collapsed sidebar rail (Interface v2), each
+ * drawn by `renderBot` in the rail's own button. Nothing while Bots is off.
+ */
+export function BotsSidebarRail({ renderBot }: { renderBot: (props: { bot: Bot; active: boolean; open: () => void }) => ReactNode }) {
+	const enabled = useBotsExperience();
+	if (!enabled) return null;
+	return <BotsRail renderBot={renderBot} />;
+}
+
+function BotsRail({ renderBot }: { renderBot: (props: { bot: Bot; active: boolean; open: () => void }) => ReactNode }) {
+	const navigate = useNavigate();
+	const bots = useBots();
+	const activeBotId = useRouterState({
+		select: (state) => /^\/bots\/([^/]+)$/.exec(state.location.pathname)?.[1],
+	});
+	return <>{(bots.data ?? []).map((bot) => renderBot({ bot, active: bot.id === activeBotId, open: () => void navigate({ to: "/bots/$botId", params: { botId: bot.id } }) }))}</>;
+}
+
 function BotsSection({ renderHeader }: { renderHeader: (props: BotsSectionHeaderProps) => ReactNode }) {
 	const { t } = useTranslation();
 	const [open, setOpen] = useState(readOpen);
