@@ -3,9 +3,8 @@ import { MoreVertical, Plus, Trash2 } from "@/components/app-icons";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStartBotCreation } from "../../hooks/useBotCreation";
-import { type Bot, useBotLastMessage, useBots } from "../../hooks/useBots";
+import { type Bot, useBots } from "../../hooks/useBots";
 import { useBotsExperience } from "../../hooks/useBotsExperience";
-import { formatBotRowTime } from "../../lib/bots";
 import { cn } from "../../lib/utils";
 import { useBotPendingStore } from "../../stores/bot-pending-store";
 import { NavRowHighlight } from "../NavRowHighlight";
@@ -155,13 +154,10 @@ function BotRow({ bot, active }: { bot: Bot; active: boolean }) {
 }
 
 function LiveBotRow({ bot, active }: { bot: Bot; active: boolean }) {
-	const { t, i18n } = useTranslation();
+	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const [confirming, setConfirming] = useState(false);
 	const [menuOpen, setMenuOpen] = useState(false);
-	const last = useBotLastMessage(bot.homeSessionId).data;
-	const time = last ? formatBotRowTime(last.at, new Date(), i18n.language) : "";
-	const preview = last ? (last.fromUser ? t("bots.sidebar.fromYou", { text: last.text }) : last.text) : "";
 	// The ⋮ button and right-click show these same rows, as a project row's do.
 	const menuEntries: MenuEntry[] = [
 		{
@@ -195,24 +191,7 @@ function LiveBotRow({ bot, active }: { bot: Bot; active: boolean }) {
 							type="button"
 						>
 							<BotMascot color={bot.color} baton={false} size="sm" />
-							<span className="flex min-w-0 flex-1 flex-col">
-								<span className="flex min-w-0 items-baseline gap-2">
-									<span className="min-w-0 flex-1 truncate text-sm font-medium">{bot.name}</span>
-									{time ? (
-										<span
-											className={cn(
-												"shrink-0 font-sans text-micro tabular-nums text-passive group-hover/bot-row:opacity-0 group-focus-within/bot-row:opacity-0",
-												menuOpen && "opacity-0",
-											)}
-										>
-											{time}
-										</span>
-									) : null}
-								</span>
-								{preview ? (
-									<span className="truncate text-caption text-passive">{preview}</span>
-								) : null}
-							</span>
+							<span className="min-w-0 flex-1 truncate text-sm font-medium">{bot.name}</span>
 						</Pressable>
 						{/* The row's actions, outside its navigation surface: shown on hover or
 						    focus (and while open) without moving the label. */}
