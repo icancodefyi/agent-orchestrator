@@ -36,7 +36,7 @@ export function BotLookPopover({ name, look, onChange, size = "lg", mascotClassN
 							type="button"
 							disabled={disabled}
 							aria-label={label}
-							className={cn("relative flex shrink-0 rounded-xl p-1.5 outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring/60 disabled:pointer-events-none", className)}
+							className={cn("relative flex shrink-0 rounded-xl p-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:pointer-events-none", className)}
 						>
 							<BotMascot color={look} size={size} className={mascotClassName} />
 							<span aria-hidden="true" className="absolute -right-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full bg-secondary text-foreground ring-2 ring-background">

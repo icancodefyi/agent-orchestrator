@@ -1,4 +1,4 @@
-import { Bot as BotIcon, X } from "@/components/app-icons";
+import { Plus, X } from "@/components/app-icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { type Bot, botRepoInputs, useReplaceBotRepos, useUpdateBot } from "../../hooks/useBots";
@@ -6,7 +6,9 @@ import { agentLabel } from "../../lib/agent-options";
 import { apiErrorMessage } from "../../lib/api-client";
 import { BOT_CHARACTER_LABEL_KEYS, parseBotLook } from "../../lib/bot-palette";
 import { BOT_ROLE_LABEL_KEYS, BOT_ROLES, type BotRole, botRoleOf, botRoleTakesDetail, botSettingsWithRole } from "../../lib/bot-role";
-import { InfoRow } from "../InspectorInfoRow";
+import { cn } from "../../lib/utils";
+import { ProviderMark } from "../chat/ProviderMark";
+import { WorkspaceEntryIcon } from "../WorkspaceEntryIcon";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
@@ -26,6 +28,9 @@ function Section({ id, title, action, children }: { id?: string; title: string; 
 		</section>
 	);
 }
+
+/** The rounded box each section's content sits in. */
+const CARD = "overflow-hidden rounded-xl border border-border bg-card";
 
 function ErrorText({ error }: { error?: string }) {
 	return error ? <p role="alert" className="text-sm text-error">{error}</p> : null;
@@ -51,6 +56,8 @@ function NameField({ bot }: { bot: Bot }) {
 				value={name}
 				maxLength={64}
 				disabled={update.isPending}
+				// Plain text: no box, edge or fill, at rest or while typing.
+				data-field="none"
 				onChange={(event) => setName(event.target.value)}
 				onBlur={save}
 				onKeyDown={(event) => {
@@ -60,7 +67,7 @@ function NameField({ bot }: { bot: Bot }) {
 						event.currentTarget.blur();
 					}
 				}}
-				className="h-8 max-w-full border-transparent bg-transparent text-center text-lg font-semibold shadow-none hover:bg-accent/50 focus-visible:bg-accent/50"
+				className="h-8 max-w-full border-0 bg-transparent text-center text-lg font-semibold shadow-none focus-visible:ring-0"
 			/>
 			<ErrorText error={update.error ? apiErrorMessage(update.error, t("bots.saveFailed")) : undefined} />
 		</div>
@@ -123,7 +130,7 @@ function RoleSection({ bot }: { bot: Bot }) {
 					</div>
 				</div>
 			) : current.role ? (
-				<div className="flex flex-col gap-0.5">
+				<div className={cn(CARD, "flex flex-col gap-0.5 px-3 py-2.5")}>
 					<p className="text-sm text-foreground">{label}</p>
 					{current.role !== "custom" && current.detail ? <p className="whitespace-pre-wrap text-sm text-muted-foreground">{current.detail}</p> : null}
 				</div>
@@ -142,38 +149,40 @@ function ReposSection({ bot }: { bot: Bot }) {
 	const replace = useReplaceBotRepos();
 	const setRepos = (repos: ReturnType<typeof botRepoInputs>) => replace.mutateAsync({ botId: bot.id, repos });
 	return (
-		<Section
-			id="bot-panel-repos"
-			title={t("bots.repos.title")}
-			action={
-				<BotRepoAdder
-					disabled={replace.isPending}
-					existingPaths={bot.repos.map((repo) => repo.path)}
-					onAdd={(path) => setRepos([...botRepoInputs(bot.repos), { path }])}
-				/>
-			}
-		>
-			{bot.repos.length ? (
-				<ul className="-mx-1.5 flex flex-col">
-					{bot.repos.map((repo) => (
-						<li key={repo.id} className="flex min-h-8 min-w-0 items-center gap-2 px-1.5">
-							<span className="min-w-0 flex-1 truncate font-mono text-sm text-foreground" title={repo.path}>{repo.name}</span>
-							<Button
-								variant="destructive-ghost"
-								size="icon-xs"
-								aria-label={t("bots.repos.remove", { name: repo.name })}
-								title={t("bots.repos.remove", { name: repo.name })}
-								disabled={replace.isPending}
-								onClick={() => void setRepos(botRepoInputs(bot.repos.filter((item) => item.id !== repo.id))).catch(() => undefined)}
-							>
-								<X aria-hidden="true" />
-							</Button>
-						</li>
-					))}
-				</ul>
-			) : (
-				<p className="text-sm text-muted-foreground">{t("bots.repos.empty")}</p>
-			)}
+		<Section id="bot-panel-repos" title={t("bots.repos.title")}>
+			<ul className={cn(CARD, "divide-y divide-border")}>
+				{bot.repos.map((repo) => (
+					<li key={repo.id} className="group flex min-h-10 min-w-0 items-center gap-2.5 px-3">
+						<WorkspaceEntryIcon kind="dir" name={repo.name} />
+						<span className="min-w-0 flex-1 truncate font-mono text-sm text-foreground" title={repo.path}>{repo.name}</span>
+						{repo.defaultBranch ? <span className="shrink-0 font-mono text-xs text-muted-foreground">{repo.defaultBranch}</span> : null}
+						<Button
+							variant="destructive-ghost"
+							size="icon-xs"
+							className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+							aria-label={t("bots.repos.remove", { name: repo.name })}
+							title={t("bots.repos.remove", { name: repo.name })}
+							disabled={replace.isPending}
+							onClick={() => void setRepos(botRepoInputs(bot.repos.filter((item) => item.id !== repo.id))).catch(() => undefined)}
+						>
+							<X aria-hidden="true" />
+						</Button>
+					</li>
+				))}
+				<li>
+					<BotRepoAdder
+						disabled={replace.isPending}
+						existingPaths={bot.repos.map((repo) => repo.path)}
+						onAdd={(path) => setRepos([...botRepoInputs(bot.repos), { path }])}
+						trigger={
+							<button type="button" className="flex min-h-10 w-full items-center gap-2.5 px-3 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 disabled:opacity-50">
+								<Plus aria-hidden="true" className="size-icon-md shrink-0" />
+								{t("bots.repos.add")}
+							</button>
+						}
+					/>
+				</li>
+			</ul>
 			<ErrorText error={replace.error ? apiErrorMessage(replace.error, t("bots.saveFailed")) : undefined} />
 		</Section>
 	);
@@ -182,13 +191,14 @@ function ReposSection({ bot }: { bot: Bot }) {
 /**
  * A bot's details, in the same right rail as a session's: its look and name
  * at the top (the look opens the character and colour picker), then its repos,
- * the sessions it started, its role and its agent. Every field saves as it
+ * the sessions it started, its role and its agent, each in a rounded box. Every field saves as it
  * changes. `focus` scrolls to the section the overview card was opened at.
  */
 export function BotPanel({ bot, focus }: { bot: Bot; focus?: BotPanelSection }) {
 	const { t } = useTranslation();
 	const update = useUpdateBot();
 	const agent = bot.settings.orchestrator?.agent || bot.settings.worker?.agent;
+	const model = (bot.settings.orchestrator?.agent ? bot.settings.orchestrator.agentConfig : bot.settings.worker?.agentConfig)?.model;
 	const { character } = parseBotLook(bot.color);
 	const scrollRef = useRef<HTMLDivElement>(null);
 	useEffect(() => {
@@ -216,7 +226,11 @@ export function BotPanel({ bot, focus }: { bot: Bot; focus?: BotPanelSection }) 
 			<RoleSection bot={bot} />
 			{agent ? (
 				<Section title={t("bots.agent")}>
-					<InfoRow icon={BotIcon} label={agentLabel(agent)} />
+					<div className={cn(CARD, "flex min-h-10 min-w-0 items-center gap-2.5 px-3 text-sm")}>
+						<ProviderMark provider={agent} />
+						<span className="min-w-0 flex-1 truncate text-foreground">{agentLabel(agent)}</span>
+						{model ? <span className="shrink-0 truncate text-xs text-muted-foreground">{model}</span> : null}
+					</div>
 				</Section>
 			) : null}
 		</div>
