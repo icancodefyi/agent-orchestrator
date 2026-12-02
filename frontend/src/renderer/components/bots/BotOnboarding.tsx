@@ -71,11 +71,11 @@ function BotOnboardingDialog() {
 	};
 
 	return (
-		<DialogContent showCloseButton={false} className="max-w-[32rem] gap-4 rounded-[1.25rem] bg-popover px-4 pt-6 pb-4 text-popover-foreground">
+		<DialogContent showCloseButton={false} className="max-w-[32rem] gap-4 rounded-[1.25rem] bg-popover px-4 pt-4 pb-4 text-popover-foreground">
 			<CloseButton floating aria-label={t("common.close")} onClick={closeBotOnboarding} />
 			<DialogHeader className="items-center text-center">
 				<DialogTitle className="text-lg">{t("bots.onboarding.identityTitle")}</DialogTitle>
-				<p className="text-sm tabular-nums text-muted-foreground">{t("bots.character.count", { current: BOT_CHARACTERS.indexOf(character) + 1, total: BOT_CHARACTERS.length })}</p>
+				<p className="text-xs tabular-nums text-muted-foreground">{t("bots.character.count", { current: BOT_CHARACTERS.indexOf(character) + 1, total: BOT_CHARACTERS.length })}</p>
 			</DialogHeader>
 			<div className="rounded-2xl bg-black/60 px-3 pt-10 pb-6">
 				<BotCharacterPicker color={look} value={character} onChange={setCharacter} />

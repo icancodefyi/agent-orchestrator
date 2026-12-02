@@ -100,20 +100,21 @@ describe("BotChatView", () => {
 		resetBotSetupCache();
 	});
 
-	it("shows the overview card on a set-up bot even with no repos, for its prompt to add one", () => {
+	// The overview box is off for now.
+	it.skip("shows the overview card on a set-up bot even with no repos, for its prompt to add one", () => {
 		state.bot = { ...bot, repos: [] };
 		render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
 		expect(screen.getByRole("button", { name: "overview" })).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Hide overview" })).toBeInTheDocument();
 	});
 
-	it("shows the home session's chat under the bot's mascot and name (no repos), filtered by origin, with the overview card", () => {
+	it("shows the home session's chat under the bot's mascot and name (no repos), filtered by origin, with no overview card", () => {
 		render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
 		expect(screen.getByRole("heading", { name: "Release bot" })).toBeInTheDocument();
 		expect(screen.queryByText("web, api")).not.toBeInTheDocument();
 		expect(screen.getByTestId("chat")).toHaveTextContent("home-1");
 		expect(surface).toHaveBeenLastCalledWith(expect.objectContaining({ itemFilter: isBotChatItemVisible }));
-		expect(screen.getByRole("button", { name: "overview" })).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "overview" })).not.toBeInTheDocument();
 		expect(screen.queryByTestId("panel")).not.toBeInTheDocument();
 	});
 
@@ -148,7 +149,7 @@ describe("BotChatView", () => {
 		expect(lastSurface().composerLockedPlaceholder).toBeUndefined();
 		expect(screen.getByTestId("chat")).toContainElement(screen.getByTestId("greeting"));
 		expect(screen.getByTestId("chat")).toContainElement(screen.getByTestId("records"));
-		expect(screen.getByRole("button", { name: "overview" })).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "overview" })).not.toBeInTheDocument();
 	});
 
 	it("reopens a half-answered setup in the chat even after the chat has messages", () => {
@@ -182,7 +183,8 @@ describe("BotChatView", () => {
 		expect(container).toBeEmptyDOMElement();
 	});
 
-	it("hides and shows the overview card from the header", async () => {
+	// The overview box is off for now.
+	it.skip("hides and shows the overview card from the header", async () => {
 		render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
 		await userEvent.click(screen.getByRole("button", { name: "Hide overview" }));
 		expect(screen.queryByRole("button", { name: "overview" })).not.toBeInTheDocument();
@@ -190,7 +192,8 @@ describe("BotChatView", () => {
 		expect(screen.getByRole("button", { name: "overview" })).toBeInTheDocument();
 	});
 
-	it("keeps the overview card hidden after a reload once hidden", async () => {
+	// The overview box is off for now.
+	it.skip("keeps the overview card hidden after a reload once hidden", async () => {
 		const { unmount } = render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
 		await userEvent.click(screen.getByRole("button", { name: "Hide overview" }));
 		unmount();
@@ -199,7 +202,8 @@ describe("BotChatView", () => {
 		expect(screen.getByRole("button", { name: "Show overview" })).toBeInTheDocument();
 	});
 
-	it("opens the details from the header button or at a section from the card, not from the name", async () => {
+	// The overview box is off for now.
+	it.skip("opens the details from the header button or at a section from the card, not from the name", async () => {
 		const onPanelOpenChange = vi.fn();
 		const { rerender } = render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={onPanelOpenChange} />);
 		await userEvent.click(screen.getByRole("heading", { name: "Release bot" }));

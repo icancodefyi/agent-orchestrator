@@ -4,12 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bot } from "../../hooks/useBots";
 
-const { update, replace } = vi.hoisted(() => ({ update: vi.fn(), replace: vi.fn() }));
+const { update, replace, sessionsState } = vi.hoisted(() => ({ update: vi.fn(), replace: vi.fn(), sessionsState: { list: [] as object[] } }));
 
 vi.mock("../../hooks/useBots", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../../hooks/useBots")>()),
 	useUpdateBot: () => ({ mutate: update, isPending: false, error: null, reset: vi.fn() }),
 	useReplaceBotRepos: () => ({ mutateAsync: replace, isPending: false, error: null }),
+	useBotSessions: () => ({ data: sessionsState.list }),
 }));
 vi.mock("./BotSessionList", () => ({ BotSessionList: () => <p>sessions</p> }));
 vi.mock("./BotRepoAdder", () => ({
@@ -109,7 +110,8 @@ describe("BotPanel", () => {
 		expect(screen.queryByText("Old objective")).not.toBeInTheDocument();
 	});
 
-	it("shows the bot's agent read-only", () => {
+	// The Agent card is off for now.
+	it.skip("shows the bot's agent read-only", () => {
 		render(<BotPanel bot={{ ...bot, settings: { version: 1, orchestrator: { agent: "codex" }, worker: { agent: "codex" } } }} />);
 		expect(screen.getByRole("region", { name: "Agent" })).toHaveTextContent("Codex");
 		expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
@@ -118,5 +120,16 @@ describe("BotPanel", () => {
 	it("leaves deleting the bot to its sidebar row", () => {
 		render(<BotPanel bot={bot} />);
 		expect(screen.queryByRole("button", { name: "Delete bot" })).not.toBeInTheDocument();
+	});
+
+	it("shows Sessions only once the bot has some", () => {
+		sessionsState.list = [];
+		const { unmount } = render(<BotPanel bot={bot} />);
+		expect(screen.queryByRole("region", { name: "Sessions" })).not.toBeInTheDocument();
+		unmount();
+		sessionsState.list = [{ id: "s1" }];
+		render(<BotPanel bot={bot} />);
+		expect(screen.getByRole("region", { name: "Sessions" })).toBeInTheDocument();
+		sessionsState.list = [];
 	});
 });

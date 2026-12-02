@@ -1108,6 +1108,7 @@ export function TurnActions({
 	timestamp,
 	className,
 }: TurnActionsProps & { className?: string }) {
+	const copyOnly = useContext(TurnActionsCopyOnly);
 	if (!retry && copyText === undefined && !onRollback) return null;
 	const time = timestamp ? formatMessageTimestamp(timestamp) : "";
 	return (
@@ -1123,7 +1124,7 @@ export function TurnActions({
 						/>
 					</div>
 				) : null}
-				{onRollback ? (
+				{onRollback && !copyOnly ? (
 					<Tooltip>
 						<TooltipTrigger asChild>
 							<Button
@@ -1140,7 +1141,7 @@ export function TurnActions({
 						<TooltipContent side="bottom">Roll back to here</TooltipContent>
 					</Tooltip>
 				) : null}
-				<TurnForkButton />
+				{copyOnly ? null : <TurnForkButton />}
 				{time ? (
 					<span
 						className="w-auto shrink-0 px-1 text-caption tabular-nums text-muted-foreground/75 opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none"
@@ -1312,6 +1313,9 @@ export function LiveWorkingMark() {
  * chat: its mascot). The label and its shimmer stay as they are.
  */
 export const LiveWorkingMarkOverride = createContext<ReactNode>(undefined);
+
+/** On in a chat whose turns offer Copy only, with no Roll back or Fork (a bot's chat). */
+export const TurnActionsCopyOnly = createContext(false);
 
 export function formatTime(iso: string): string {
 	const parsed = new Date(iso);

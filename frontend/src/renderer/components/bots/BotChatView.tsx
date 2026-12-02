@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
-import { ListTodo, PanelRight } from "@/components/app-icons";
+// ListTodo is the overview toggle's icon, off for now.
+import { /* ListTodo, */ PanelRight } from "@/components/app-icons";
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLeaveBot } from "../../hooks/useBotReturnPlace";
@@ -11,7 +12,7 @@ import { isBotChatItemVisible } from "../../lib/bot-chat";
 import { botRoleOf } from "../../lib/bot-role";
 import { useBotSetupRecord } from "../../lib/bot-setup";
 import { apiErrorMessage } from "../../lib/api-client";
-import { LiveWorkingMarkOverride } from "../chat/ChatTimelineItems";
+import { LiveWorkingMarkOverride, TurnActionsCopyOnly } from "../chat/ChatTimelineItems";
 import { SessionChatSurface } from "../chat/SessionChatSurface";
 import { noDragStyle, PageTopbar } from "../PageTopbar";
 import { inspectorMaxWidthCss } from "../../lib/inspector-width";
@@ -19,7 +20,7 @@ import { INSPECTOR_SPRING_EASING, INSPECTOR_SPRING_MS, SessionInspectorRail, ins
 import { Button } from "../ui/button";
 import { BotLookPopover } from "./BotLookPopover";
 import { BotMascot } from "./BotMascot";
-import { BotOverviewCard, type BotPanelSection } from "./BotOverviewCard";
+import { /* BotOverviewCard, */ type BotPanelSection } from "./BotOverviewCard";
 import { BotPanel } from "./BotPanel";
 import { BotRepoTray } from "./BotRepoTray";
 import { BotSetup, BotSetupGreeting, BotSetupRecords } from "./BotSetup";
@@ -27,29 +28,30 @@ import { BotSetup, BotSetupGreeting, BotSetupRecords } from "./BotSetup";
 // The bot panel uses a session panel's rail, but keeps a width of its own.
 // Narrower than a session panel's 500px by default.
 const SIZING = { ...inspectorSizing("summary"), defaultWidth: 380, storageKey: "ao.bots.panelWidthPx" };
-const OVERVIEW_HIDDEN_KEY = "ao.bots.overviewHidden";
-
-function readOverviewHidden() {
-	try {
-		return window.localStorage.getItem(OVERVIEW_HIDDEN_KEY) === "true";
-	} catch {
-		return false;
-	}
-}
-
-/** Whether the overview card is hidden: once hidden it stays hidden, across reloads. */
-function useOverviewHidden(): [boolean, (hidden: boolean) => void] {
-	const [hidden, setHidden] = useState(readOverviewHidden);
-	const set = (next: boolean) => {
-		setHidden(next);
-		try {
-			window.localStorage.setItem(OVERVIEW_HIDDEN_KEY, String(next));
-		} catch {
-			// Storage may be unavailable; the choice still holds for this run.
-		}
-	};
-	return [hidden, set];
-}
+// Overview box off for now; its hidden state comes back with it.
+// const OVERVIEW_HIDDEN_KEY = "ao.bots.overviewHidden";
+//
+// function readOverviewHidden() {
+// 	try {
+// 		return window.localStorage.getItem(OVERVIEW_HIDDEN_KEY) === "true";
+// 	} catch {
+// 		return false;
+// 	}
+// }
+//
+// /** Whether the overview card is hidden: once hidden it stays hidden, across reloads. */
+// function useOverviewHidden(): [boolean, (hidden: boolean) => void] {
+// 	const [hidden, setHidden] = useState(readOverviewHidden);
+// 	const set = (next: boolean) => {
+// 		setHidden(next);
+// 		try {
+// 			window.localStorage.setItem(OVERVIEW_HIDDEN_KEY, String(next));
+// 		} catch {
+// 			// Storage may be unavailable; the choice still holds for this run.
+// 		}
+// 	};
+// 	return [hidden, set];
+// }
 
 function BotHeader({ bot }: { bot: Bot }) {
 	return (
@@ -115,7 +117,7 @@ export function BotChatView({ botId, panelOpen, onPanelOpenChange }: {
 	useEffect(() => {
 		if (setupActive && !setupRecord) setSetupRecord({});
 	}, [setupActive, setupRecord, setSetupRecord]);
-	const [overviewHidden, setOverviewHidden] = useOverviewHidden();
+	// Overview box off for now: const [overviewHidden, setOverviewHidden] = useOverviewHidden();
 	const [focus, setFocus] = useState<BotPanelSection>();
 	const splitRef = useRef<HTMLDivElement | null>(null);
 	const [settledClosed, setSettledClosed] = useState(!panelOpen);
@@ -129,13 +131,14 @@ export function BotChatView({ botId, panelOpen, onPanelOpenChange }: {
 		if (isLoading) return <Notice>{t("bots.loading")}</Notice>;
 		return <Notice alert>{error ? apiErrorMessage(error, t("bots.loadFailed")) : t("bots.loadFailed")}</Notice>;
 	}
-	const showOverview = !setupActive && !panelOpen && !overviewHidden;
+	// Overview box off for now: const showOverview = !setupActive && !panelOpen && !overviewHidden;
 	return (
 		<div className="flex h-full min-h-0 flex-col" data-bot-id={bot.id}>
 			<PageTopbar
 				lead={<BotHeader bot={bot} />}
 				actions={
 					<div className="flex items-center gap-1" style={noDragStyle}>
+						{/* Overview box turned off for now, with its toggle.
 						{setupActive || panelOpen ? null : (
 							<Button
 								variant="quiet"
@@ -148,6 +151,7 @@ export function BotChatView({ botId, panelOpen, onPanelOpenChange }: {
 								<ListTodo aria-hidden="true" />
 							</Button>
 						)}
+						*/}
 						{/* Hidden, with the composer, while the setup questions are open. */}
 						{setupActive ? null : (
 						<Button
@@ -186,6 +190,8 @@ export function BotChatView({ botId, panelOpen, onPanelOpenChange }: {
 						) : home ? (
 							// The bot's face stands in for the chat's loader ("Setting up session", "Thinking").
 							<LiveWorkingMarkOverride.Provider value={<BotMascot color={bot.color} size="sm" />}>
+							{/* The bot's replies offer Copy only: no Roll back or Fork. */}
+							<TurnActionsCopyOnly.Provider value>
 							<SessionChatSurface
 								key={home.id}
 								session={home}
@@ -208,11 +214,13 @@ export function BotChatView({ botId, panelOpen, onPanelOpenChange }: {
 								// Nothing can be sent while the setup questions are open.
 								composerLockedPlaceholder={setupActive ? t("bots.setup.composerLocked") : undefined}
 							/>
+							</TurnActionsCopyOnly.Provider>
 							</LiveWorkingMarkOverride.Provider>
 						) : (
 							<Notice>{t("bots.loading")}</Notice>
 						)}
 					</div>
+					{/* Overview box turned off for now.
 					{showOverview ? (
 						<div className="w-[17rem] shrink-0 overflow-y-auto pt-3 pr-3 pb-3">
 							<BotOverviewCard
@@ -224,6 +232,7 @@ export function BotChatView({ botId, panelOpen, onPanelOpenChange }: {
 							/>
 						</div>
 					) : null}
+					*/}
 				</div>
 				<SessionInspectorRail
 					sessionKey={bot.id}

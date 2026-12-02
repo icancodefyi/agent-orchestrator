@@ -1,13 +1,13 @@
 import { Plus, X } from "@/components/app-icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { type Bot, botRepoInputs, useReplaceBotRepos, useUpdateBot } from "../../hooks/useBots";
-import { agentLabel } from "../../lib/agent-options";
+import { type Bot, botRepoInputs, useBotSessions, useReplaceBotRepos, useUpdateBot } from "../../hooks/useBots";
+// Agent card off for now: import { agentLabel } from "../../lib/agent-options";
 import { apiErrorMessage } from "../../lib/api-client";
 import { BOT_CHARACTER_LABEL_KEYS, parseBotLook } from "../../lib/bot-palette";
 import { BOT_ROLE_LABEL_KEYS, BOT_ROLES, type BotRole, botRoleOf, botRoleTakesDetail, botSettingsWithRole } from "../../lib/bot-role";
 import { cn } from "../../lib/utils";
-import { ProviderMark } from "../chat/ProviderMark";
+// Agent card off for now: import { ProviderMark } from "../chat/ProviderMark";
 import { WorkspaceEntryIcon } from "../WorkspaceEntryIcon";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -197,8 +197,9 @@ function ReposSection({ bot }: { bot: Bot }) {
 export function BotPanel({ bot, focus }: { bot: Bot; focus?: BotPanelSection }) {
 	const { t } = useTranslation();
 	const update = useUpdateBot();
-	const agent = bot.settings.orchestrator?.agent || bot.settings.worker?.agent;
-	const model = (bot.settings.orchestrator?.agent ? bot.settings.orchestrator.agentConfig : bot.settings.worker?.agentConfig)?.model;
+	// Agent card off for now: const agent = bot.settings.orchestrator?.agent || bot.settings.worker?.agent;
+	const { data: sessions = [] } = useBotSessions(bot.id, bot.homeSessionId);
+	// Agent card off for now: const model = (bot.settings.orchestrator?.agent ? bot.settings.orchestrator.agentConfig : bot.settings.worker?.agentConfig)?.model;
 	const { character } = parseBotLook(bot.color);
 	const scrollRef = useRef<HTMLDivElement>(null);
 	useEffect(() => {
@@ -219,11 +220,15 @@ export function BotPanel({ bot, focus }: { bot: Bot; focus?: BotPanelSection }) 
 				<NameField bot={bot} />
 				<span className="text-xs text-muted-foreground">{t(BOT_CHARACTER_LABEL_KEYS[character].name)}</span>
 			</div>
+			{/* Only once the bot has sessions; nothing to show before that. */}
+			{sessions.length ? (
+				<Section id="bot-panel-sessions" title={t("bots.sessions.title")}>
+					<BotSessionList botId={bot.id} homeSessionId={bot.homeSessionId} />
+				</Section>
+			) : null}
 			<ReposSection bot={bot} />
-			<Section id="bot-panel-sessions" title={t("bots.sessions.title")}>
-				<BotSessionList botId={bot.id} homeSessionId={bot.homeSessionId} />
-			</Section>
 			<RoleSection bot={bot} />
+			{/* Agent card off for now.
 			{agent ? (
 				<Section title={t("bots.agent")}>
 					<div className={cn(CARD, "flex min-h-10 min-w-0 items-center gap-2.5 px-3 text-sm")}>
@@ -233,6 +238,7 @@ export function BotPanel({ bot, focus }: { bot: Bot; focus?: BotPanelSection }) 
 					</div>
 				</Section>
 			) : null}
+			*/}
 		</div>
 	);
 }
