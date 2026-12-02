@@ -70,7 +70,7 @@ export function BotCharacterPicker({ color, value, onChange, size = "lg", disabl
 						<ChevronRight aria-hidden="true" />
 					</Button>
 				</div>
-				<span aria-live="polite" className="font-[family-name:Silkscreen] text-base font-bold uppercase tracking-[0.12em] text-foreground">{t(BOT_CHARACTER_LABEL_KEYS[value].name)}</span>
+				<span aria-live="polite" className="text-sm font-semibold text-foreground">{t(BOT_CHARACTER_LABEL_KEYS[value].name)}</span>
 			</div>
 		);
 	}
