@@ -76,7 +76,8 @@ function NameField({ bot }: { bot: Bot }) {
 }
 
 /** A bot's repos as a card: each with its branch and remove, then Add repo. `hideTitle` drops the heading where the page already names it (bot settings). */
-export function BotReposSection({ bot, hideTitle }: { bot: Bot; hideTitle?: boolean }) {
+/** `grouped` draws the list as a settings group (the bot settings dialog) instead of the panel's card. */
+export function BotReposSection({ bot, hideTitle, grouped }: { bot: Bot; hideTitle?: boolean; grouped?: boolean }) {
 	const { t } = useTranslation();
 	const replace = useReplaceBotRepos();
 	const setRepos = (repos: ReturnType<typeof botRepoInputs>) => replace.mutateAsync({ botId: bot.id, repos });
@@ -84,9 +85,9 @@ export function BotReposSection({ bot, hideTitle }: { bot: Bot; hideTitle?: bool
 	const adding = useBotRepoAdd(bot, setRepos);
 	return (
 		<Section id="bot-panel-repos" title={t("bots.repos.title")} hideTitle={hideTitle}>
-			<ul className={cn(CARD, "divide-y divide-border")}>
+			<ul className={grouped ? "settings-grouped-rows flex flex-col" : cn(CARD, "divide-y divide-border")}>
 				{bot.repos.map((repo) => (
-					<li key={repo.id} className="group flex min-h-10 min-w-0 items-center gap-2.5 px-3">
+					<li key={repo.id} className={cn("group flex min-w-0 items-center px-3", grouped ? "min-h-11.5 gap-3" : "min-h-10 gap-2.5")}>
 						<WorkspaceEntryIcon kind="dir" name={repo.name} />
 						<span className="min-w-0 flex-1 truncate text-sm text-foreground" title={repo.path}>{repo.name}</span>
 						{repo.defaultBranch ? <span className="shrink-0 text-xs text-muted-foreground">{repo.defaultBranch}</span> : null}
@@ -109,7 +110,7 @@ export function BotReposSection({ bot, hideTitle }: { bot: Bot; hideTitle?: bool
 						existingPaths={bot.repos.map((repo) => repo.path)}
 						onAdd={adding.add}
 						trigger={
-							<Button type="button" variant="ghost" size="none" className="flex min-h-10 w-full items-center justify-start gap-2.5 rounded-none px-3 text-sm text-muted-foreground hover:bg-transparent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60">
+							<Button type="button" variant="ghost" size="none" className={cn("flex w-full items-center justify-start rounded-none px-3 text-sm text-muted-foreground hover:bg-transparent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60", grouped ? "min-h-11.5 gap-3" : "min-h-10 gap-2.5")}>
 								<Plus aria-hidden="true" className="size-icon-md shrink-0" />
 								{t("bots.repos.add")}
 							</Button>

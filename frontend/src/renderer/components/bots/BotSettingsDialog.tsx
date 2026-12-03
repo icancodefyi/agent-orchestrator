@@ -69,7 +69,7 @@ function GeneralSection({ bot, onDelete }: { bot: Bot; onDelete: () => void }) {
 	const agent = bot.settings.orchestrator?.agent || bot.settings.worker?.agent;
 	const model = (bot.settings.orchestrator?.agent ? bot.settings.orchestrator.agentConfig : bot.settings.worker?.agentConfig)?.model;
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="flex flex-col gap-4.5">
 			<SettingsSection title={t("bots.settings.general")} titleHidden grouped>
 				<NameRow bot={bot} />
 				{agent ? (
@@ -100,8 +100,9 @@ function InstructionsSection({ bot }: { bot: Bot }) {
 	useEffect(() => setRules(saved), [saved]);
 	const changed = rules.trim() !== saved.trim();
 	return (
-		<SettingsSection title={t("bots.settings.instructions")} titleHidden>
-			<p className="text-control text-settings-muted">{t("bots.settings.rulesHint")}</p>
+		<section aria-label={t("bots.settings.instructions")} className="flex flex-col gap-4.5">
+			{/* The hint reads as the title's subtitle: 6px under it, 18px over the field. */}
+			<p className="-mt-3 text-control text-settings-muted">{t("bots.settings.rulesHint")}</p>
 			<Textarea
 				aria-label={t("bots.settings.instructions")}
 				value={rules}
@@ -122,7 +123,7 @@ function InstructionsSection({ bot }: { bot: Bot }) {
 					{t("bots.save")}
 				</Button>
 			</div>
-		</SettingsSection>
+		</section>
 	);
 }
 
@@ -202,18 +203,18 @@ export function BotSettingsDialog({ bot, open, onOpenChange }: {
 						)}
 					>
 						<div className="flex h-full min-h-0">
-							<aside className="flex w-48 shrink-0 flex-col border-r border-(--color-border-settings-dialog-header) bg-card">
-								<p className="flex min-w-0 items-center gap-2 px-3 pb-2 pt-3 text-sm font-semibold text-foreground">
+							<aside className="flex w-50 shrink-0 flex-col border-r border-(--color-border-settings-dialog-header) bg-card px-2 py-3">
+								<p className="flex min-w-0 items-center gap-2 px-2 pb-3 pt-1 text-sm font-semibold text-foreground">
 									<BotMascot color={bot.color} size="sm" />
 									<span className="min-w-0 truncate">{bot.name}</span>
 								</p>
-								<nav aria-label={t("settings.navSectionsAria")} className="flex flex-col gap-0.5 p-2 pt-0">
+								<nav aria-label={t("settings.navSectionsAria")} className="flex flex-col gap-0.5">
 									{nav.map(({ id, label, icon: Icon }) => (
 										<Pressable
 											key={id}
 											aria-current={section === id ? "page" : undefined}
 											data-active={section === id}
-											className={cn(NAV_ROW_HIGHLIGHT_HOST_CLASS, "flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted-foreground")}
+											className={cn(NAV_ROW_HIGHLIGHT_HOST_CLASS, "flex h-7.5 w-full items-center gap-2.25 rounded-lg px-2.5 text-control font-medium text-muted-foreground")}
 											onClick={() => setSection(id)}
 										>
 											<NavRowHighlight active={section === id} />
@@ -224,12 +225,12 @@ export function BotSettingsDialog({ bot, open, onOpenChange }: {
 								</nav>
 							</aside>
 							<div className="flex min-w-0 flex-1 flex-col bg-card">
-								<DialogHeader className={cn(settingsDialogHeaderClass, "flex h-auto shrink-0 flex-row items-center justify-between border-b-0 py-3 pl-(--size-modal-padding) pr-3")}>
+								<DialogHeader className={cn(settingsDialogHeaderClass, "flex h-auto shrink-0 flex-row items-center justify-between border-b-0 pb-0 pl-(--size-modal-padding) pr-3 pt-4")}>
 									<Dialog.Title className="settings-dialog-title">{title}</Dialog.Title>
 									<Dialog.Description className="sr-only">{t("bots.settings.description", { name: bot.name })}</Dialog.Description>
 									<CloseButton aria-label={t("settings.close")} onClick={() => onOpenChange(false)} />
 								</DialogHeader>
-								<div className={cn(settingsDialogBodyClass, "settings-dialog-body flex-1 px-(--size-modal-padding) pt-0")}>
+								<div className={cn(settingsDialogBodyClass, "settings-dialog-body flex-1 gap-4.5 px-(--size-modal-padding) pb-5 pt-3.5")}>
 									{section === "general" ? (
 										<GeneralSection
 											bot={bot}
@@ -241,7 +242,7 @@ export function BotSettingsDialog({ bot, open, onOpenChange }: {
 									) : section === "instructions" ? (
 										<InstructionsSection bot={bot} />
 									) : section === "repos" ? (
-										<BotReposSection bot={bot} hideTitle />
+										<BotReposSection bot={bot} hideTitle grouped />
 									) : (
 										<ApprovalsSection bot={bot} />
 									)}
