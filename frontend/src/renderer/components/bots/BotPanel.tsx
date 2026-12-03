@@ -150,6 +150,7 @@ export function BotPanel({ bot, focus }: { bot: Bot; focus?: BotPanelSection }) 
 					look={bot.color}
 					size="lg"
 					mascotClassName="size-16"
+					shadow
 					disabled={update.isPending}
 					onChange={(color) => update.mutate({ botId: bot.id, color })}
 				/>
