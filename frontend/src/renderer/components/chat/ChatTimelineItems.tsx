@@ -2068,7 +2068,7 @@ export function LiveResponseStatus({ entranceKey, startedAt, startupLabel, faile
 		</>
 	);
 	return (
-		<div className="min-w-0">
+		<div className="min-w-0" data-live-startup={startupLabel && !failed ? "" : undefined}>
 			{/* The row is the same element whether or not it opens, so the loader's beat,
 			    the label's entrance and the status region are not remounted each time a
 			    step with details takes over from Thinking and hands back. When there is

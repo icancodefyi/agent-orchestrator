@@ -342,6 +342,17 @@ export function BotSetupGreeting({ bot }: { bot: Bot }) {
 	);
 }
 
+/** The bot's line once its repos are picked, under the setup answers. */
+export function BotSetupReady({ bot }: { bot: Bot }) {
+	const { t } = useTranslation();
+	return (
+		<p className="flex items-center gap-2.5 text-sm text-foreground" data-setup-ready="">
+			<BotMascot color={bot.color} size="sm" />
+			<span className="min-w-0">{t("bots.setup.ready")}</span>
+		</p>
+	);
+}
+
 /**
  * A new bot's setup, asked at the top of its chat as the bot's first message:
  * the time and a greeting, then its question (every bot is an orchestrator,

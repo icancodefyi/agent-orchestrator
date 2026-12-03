@@ -81,9 +81,12 @@ describe("BotPanel", () => {
 		expect(replace).toHaveBeenLastCalledWith({ botId: "b1", repos: [] });
 	});
 
-	it("shows no objective any more", () => {
-		render(<BotPanel bot={{ ...bot, objective: "Old objective" }} />);
-		expect(screen.queryByText("Old objective")).not.toBeInTheDocument();
+	it("shows the bot's objective, and offers to add one when there is none", () => {
+		const { unmount } = render(<BotPanel bot={{ ...bot, objective: "Keep checkout fast" }} />);
+		expect(screen.getByRole("region", { name: "Objective" })).toHaveTextContent("Keep checkout fast");
+		unmount();
+		render(<BotPanel bot={bot} />);
+		expect(screen.getByRole("button", { name: "Add an objective" })).toBeInTheDocument();
 	});
 
 	// The Agent card is off for now.

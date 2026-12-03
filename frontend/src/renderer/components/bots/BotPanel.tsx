@@ -10,6 +10,7 @@ import { cn } from "../../lib/utils";
 import { WorkspaceEntryIcon } from "../WorkspaceEntryIcon";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { Textarea } from "../ui/textarea";
 import { BotLookPopover } from "./BotLookPopover";
 import type { BotPanelSection } from "./BotOverviewCard";
 import { BotRepoAdder } from "./BotRepoAdder";
@@ -35,6 +36,53 @@ const CARD = "overflow-hidden rounded-xl border border-border bg-card";
 
 function ErrorText({ error }: { error?: string }) {
 	return error ? <p role="alert" className="text-sm text-error">{error}</p> : null;
+}
+
+function ObjectiveSection({ bot }: { bot: Bot }) {
+	const { t } = useTranslation();
+	const update = useUpdateBot();
+	const [editing, setEditing] = useState(false);
+	const [draft, setDraft] = useState(bot.objective ?? "");
+	const objective = bot.objective?.trim() ?? "";
+	const start = () => {
+		setDraft(bot.objective ?? "");
+		update.reset();
+		setEditing(true);
+	};
+	const save = () => update.mutate({ botId: bot.id, objective: draft.trim() }, { onSuccess: () => setEditing(false) });
+	return (
+		<Section
+			id="bot-panel-objective"
+			title={t("bots.objective")}
+			action={!editing && objective ? <Button variant="ghost" size="xs" onClick={start}>{t("bots.edit")}</Button> : undefined}
+		>
+			{editing ? (
+				<div className="flex flex-col gap-2">
+					<Textarea
+						aria-label={t("bots.objective")}
+						value={draft}
+						maxLength={4096}
+						autoFocus
+						placeholder={t("bots.objectivePlaceholder")}
+						onChange={(event) => setDraft(event.target.value)}
+						onKeyDown={(event) => {
+							if (event.key === "Escape") setEditing(false);
+							if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) save();
+						}}
+					/>
+					<ErrorText error={update.error ? apiErrorMessage(update.error, t("bots.saveFailed")) : undefined} />
+					<div className="flex justify-end gap-2">
+						<Button variant="ghost" size="sm" onClick={() => setEditing(false)} disabled={update.isPending}>{t("bots.cancel")}</Button>
+						<Button variant="primary" size="sm" onClick={save} disabled={update.isPending}>{t("bots.save")}</Button>
+					</div>
+				</div>
+			) : objective ? (
+				<p className="whitespace-pre-wrap text-sm text-foreground">{objective}</p>
+			) : (
+				<Button variant="link" size="sm" className="self-start px-0" onClick={start}>{t("bots.addObjective")}</Button>
+			)}
+		</Section>
+	);
 }
 
 function NameField({ bot }: { bot: Bot }) {
@@ -127,7 +175,7 @@ export function BotReposSection({ bot, hideTitle, grouped }: { bot: Bot; hideTit
 /**
  * A bot's details, in the same right rail as a session's: its look and name
  * at the top (the look opens the character and colour picker), then its repos,
- * the sessions it started and its agent, each in a rounded box. Every field saves as it
+ * the sessions it started, its objective and its agent, each in a rounded box. Every field saves as it
  * changes. `focus` scrolls to the section the overview card was opened at.
  */
 export function BotPanel({ bot, focus }: { bot: Bot; focus?: BotPanelSection }) {
@@ -164,6 +212,7 @@ export function BotPanel({ bot, focus }: { bot: Bot; focus?: BotPanelSection }) 
 				</Section>
 			) : null}
 			<BotReposSection bot={bot} />
+			<ObjectiveSection bot={bot} />
 			{/* Agent card off for now.
 			{agent ? (
 				<Section title={t("bots.agent")}>

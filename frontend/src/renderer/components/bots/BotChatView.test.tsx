@@ -60,6 +60,7 @@ vi.mock("./BotSetup", () => ({
 	),
 	BotSetupGreeting: () => <p data-testid="greeting" />,
 	BotSetupRecords: () => <ol data-testid="records" />,
+	BotSetupReady: () => <p data-testid="ready" />,
 }));
 vi.mock("./BotLookPopover", () => ({ BotLookPopover: () => <span>look</span> }));
 vi.mock("./BotRepoTray", () => ({ BotRepoTray: () => <span>tray</span> }));
@@ -133,14 +134,21 @@ describe("BotChatView", () => {
 		expect(JSON.parse(window.localStorage.getItem("ao.bots.setup.b1") ?? "null")).toEqual({});
 	});
 
-	it("waits for the chat's Setting up session to finish before asking", () => {
+	it("asks at once, without the chat's Setting up session row, while the session is still starting", () => {
 		// A new bot: no messages and no repos yet.
 		state.bot = { ...bot, repos: [] };
 		state.last = { isSuccess: true, data: null };
 		state.home = { id: "home-1", provisionState: "provisioning" };
 		render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
-		expect(screen.getByTestId("chat")).toBeInTheDocument();
-		expect(screen.queryByTestId("setup")).not.toBeInTheDocument();
+		expect(screen.getByTestId("chat")).toContainElement(screen.getByTestId("setup"));
+		// The startup row is hidden by its data hook; a failed start is not hidden.
+		expect(screen.getByTestId("chat").parentElement?.className).toContain("[&_[data-live-startup]]:hidden");
+	});
+
+	it("shows the chat's startup row again once the bot has a message", () => {
+		state.home = { id: "home-1", provisionState: "provisioning" };
+		render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
+		expect(screen.getByTestId("chat").parentElement?.className).not.toContain("data-live-startup");
 	});
 
 	it("keeps the chat once setup is done, with the answers at the top of the thread", async () => {
@@ -158,7 +166,19 @@ describe("BotChatView", () => {
 		expect(lastSurface().composerLockedPlaceholder).toBeUndefined();
 		expect(screen.getByTestId("chat")).toContainElement(screen.getByTestId("greeting"));
 		expect(screen.getByTestId("chat")).toContainElement(screen.getByTestId("records"));
+		// No repos yet, so the bot does not say it is ready.
+		expect(screen.queryByTestId("ready")).not.toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "overview" })).not.toBeInTheDocument();
+	});
+
+	it("says let's get started under the answers once the bot has repos", async () => {
+		state.bot = { ...bot, repos: [] };
+		state.last = { isSuccess: true, data: null };
+		const { rerender } = render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
+		await userEvent.click(screen.getByRole("button", { name: "finish setup" }));
+		state.bot = { ...bot, repos: [{ id: "r1", name: "web", path: "/code/web", addedAt: "2026-12-04T00:00:00Z", setup: {} }] };
+		rerender(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
+		expect(screen.getByTestId("chat")).toContainElement(screen.getByTestId("ready"));
 	});
 
 	it("reopens a half-answered setup in the chat even after the chat has messages", () => {
@@ -247,7 +267,13 @@ describe("BotChatView", () => {
 		expect(surface).not.toHaveBeenCalled();
 	});
 
-	it("opens the bot's settings from the top bar gear, which hides while setup is open", async () => {
+	it("has no settings button in the top bar", () => {
+		render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
+		expect(screen.queryByRole("button", { name: "Bot settings" })).not.toBeInTheDocument();
+	});
+
+	// The bot settings button is off for now.
+	it.skip("opens the bot's settings from the top bar gear, which hides while setup is open", async () => {
 		const { unmount } = render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
 		expect(screen.queryByTestId("bot-settings")).not.toBeInTheDocument();
 		await userEvent.click(screen.getByRole("button", { name: "Bot settings" }));
