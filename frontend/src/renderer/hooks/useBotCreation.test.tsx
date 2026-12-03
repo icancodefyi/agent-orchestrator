@@ -148,24 +148,13 @@ describe("bot creation entry", () => {
 		expect(useBotPendingStore.getState().creating).toEqual([]);
 	});
 
-	it("stays where the user moved to while + was still loading the bots list", async () => {
-		state.bots = [{ id: "b1", name: "Bot 1", color: "red", repos: [] }];
-		state.onList = () => {
-			router.state.location.href = "/sessions/s1";
-		};
-		const { result } = renderHook(() => useStartBotCreation(), { wrapper });
-		await act(() => result.current.start());
-		expect(create).toHaveBeenCalled();
-		expect(navigate).not.toHaveBeenCalled();
-	});
-
 	it("stays where the user moved to while the bot's agent was still being resolved", async () => {
 		state.bots = [{ id: "b1", name: "Bot 1", color: "red", repos: [] }];
 		state.onResolve = () => {
 			router.state.location.href = "/sessions/s1";
 		};
-		const { result } = renderHook(() => useStartBotCreation(), { wrapper });
-		await act(() => result.current.start());
+		const { result } = renderHook(() => useQuickCreateBot(), { wrapper });
+		await act(() => result.current.quickCreate());
 		expect(create).toHaveBeenCalled();
 		expect(navigate).not.toHaveBeenCalled();
 	});
