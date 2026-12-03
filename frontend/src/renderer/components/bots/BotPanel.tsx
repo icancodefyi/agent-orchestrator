@@ -16,13 +16,15 @@ import { BotRepoAdder } from "./BotRepoAdder";
 import { useBotRepoAdd } from "./BotRepoSetup";
 import { BotSessionList } from "./BotSessionList";
 
-function Section({ id, title, action, children }: { id?: string; title: string; action?: ReactNode; children: ReactNode }) {
+function Section({ id, title, action, hideTitle, children }: { id?: string; title: string; action?: ReactNode; hideTitle?: boolean; children: ReactNode }) {
 	return (
 		<section id={id} className="flex flex-col gap-2" aria-label={title}>
-			<div className="flex min-h-7 items-center justify-between gap-2">
-				<h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
-				{action}
-			</div>
+			{hideTitle ? null : (
+				<div className="flex min-h-7 items-center justify-between gap-2">
+					<h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
+					{action}
+				</div>
+			)}
 			{children}
 		</section>
 	);
@@ -73,14 +75,15 @@ function NameField({ bot }: { bot: Bot }) {
 	);
 }
 
-function ReposSection({ bot }: { bot: Bot }) {
+/** A bot's repos as a card: each with its branch and remove, then Add repo. `hideTitle` drops the heading where the page already names it (bot settings). */
+export function BotReposSection({ bot, hideTitle }: { bot: Bot; hideTitle?: boolean }) {
 	const { t } = useTranslation();
 	const replace = useReplaceBotRepos();
 	const setRepos = (repos: ReturnType<typeof botRepoInputs>) => replace.mutateAsync({ botId: bot.id, repos });
 	// A folder that isn't a Git repo on a remote yet gets a setup card here and joins once it's set up.
 	const adding = useBotRepoAdd(bot, setRepos);
 	return (
-		<Section id="bot-panel-repos" title={t("bots.repos.title")}>
+		<Section id="bot-panel-repos" title={t("bots.repos.title")} hideTitle={hideTitle}>
 			<ul className={cn(CARD, "divide-y divide-border")}>
 				{bot.repos.map((repo) => (
 					<li key={repo.id} className="group flex min-h-10 min-w-0 items-center gap-2.5 px-3">
@@ -158,7 +161,7 @@ export function BotPanel({ bot, focus }: { bot: Bot; focus?: BotPanelSection }) 
 					<BotSessionList botId={bot.id} homeSessionId={bot.homeSessionId} />
 				</Section>
 			) : null}
-			<ReposSection bot={bot} />
+			<BotReposSection bot={bot} />
 			{/* Agent card off for now.
 			{agent ? (
 				<Section title={t("bots.agent")}>

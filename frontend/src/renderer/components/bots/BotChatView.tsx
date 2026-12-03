@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 // ListTodo is the overview toggle's icon, off for now.
-import { /* ListTodo, */ PanelRight } from "@/components/app-icons";
+import { /* ListTodo, */ PanelRight, Settings } from "@/components/app-icons";
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLeaveBot } from "../../hooks/useBotReturnPlace";
@@ -22,6 +22,7 @@ import { BotMascot } from "./BotMascot";
 import { /* BotOverviewCard, */ type BotPanelSection } from "./BotOverviewCard";
 import { BotPanel } from "./BotPanel";
 import { BotRepoTray } from "./BotRepoTray";
+import { BotSettingsDialog } from "./BotSettingsDialog";
 import { BotSetup, BotSetupGreeting, BotSetupRecords } from "./BotSetup";
 
 // The bot panel uses a session panel's rail, but keeps a width of its own.
@@ -118,6 +119,7 @@ export function BotChatView({ botId, panelOpen, onPanelOpenChange }: {
 	}, [setupActive, setupRecord, setSetupRecord]);
 	// Overview box off for now: const [overviewHidden, setOverviewHidden] = useOverviewHidden();
 	const [focus, setFocus] = useState<BotPanelSection>();
+	const [settingsOpen, setSettingsOpen] = useState(false);
 	const splitRef = useRef<HTMLDivElement | null>(null);
 	const [settledClosed, setSettledClosed] = useState(!panelOpen);
 	useLayoutEffect(() => {
@@ -133,6 +135,7 @@ export function BotChatView({ botId, panelOpen, onPanelOpenChange }: {
 	// Overview box off for now: const showOverview = !setupActive && !panelOpen && !overviewHidden;
 	return (
 		<div className="flex h-full min-h-0 flex-col" data-bot-id={bot.id}>
+			<BotSettingsDialog bot={bot} open={settingsOpen} onOpenChange={setSettingsOpen} />
 			<PageTopbar
 				lead={<BotHeader bot={bot} />}
 				actions={
@@ -153,6 +156,16 @@ export function BotChatView({ botId, panelOpen, onPanelOpenChange }: {
 						*/}
 						{/* Hidden, with the composer, while the setup questions are open. */}
 						{setupActive ? null : (
+						<>
+						<Button
+							variant="quiet"
+							size="icon-sm"
+							aria-label={t("bots.settings.title")}
+							title={t("bots.settings.title")}
+							onClick={() => setSettingsOpen(true)}
+						>
+							<Settings aria-hidden="true" />
+						</Button>
 						<Button
 							variant="quiet"
 							size="icon-sm"
@@ -166,6 +179,7 @@ export function BotChatView({ botId, panelOpen, onPanelOpenChange }: {
 						>
 							<PanelRight aria-hidden="true" />
 						</Button>
+						</>
 						)}
 					</div>
 				}

@@ -1,0 +1,257 @@
+import * as Dialog from "@radix-ui/react-dialog";
+import { type AppIcon, FileText, Folder, Settings, ShieldCheck } from "@/components/app-icons";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { type Bot, useUpdateBot } from "../../hooks/useBots";
+import { agentLabel } from "../../lib/agent-options";
+import { apiErrorMessage } from "../../lib/api-client";
+import { cn } from "../../lib/utils";
+import { ProviderMark } from "../chat/ProviderMark";
+import { NAV_ROW_HIGHLIGHT_HOST_CLASS, NavRowHighlight } from "../NavRowHighlight";
+import { SettingsRow } from "../settings/SettingsRow";
+import { SettingsSection } from "../settings/SettingsSection";
+import { Button } from "../ui/button";
+import { CloseButton } from "../ui/close-button";
+import { DialogHeader, settingsDialogBodyClass, settingsDialogHeaderClass, settingsDialogSurfaceClass } from "../ui/dialog";
+import { Input } from "../ui/input";
+import { Pressable } from "../ui/pressable";
+import { Textarea } from "../ui/textarea";
+import { BotMascot } from "./BotMascot";
+import { BotReposSection } from "./BotPanel";
+import { DeleteBotDialog } from "./DeleteBotDialog";
+
+type SectionId = "general" | "instructions" | "repos" | "approvals";
+
+function SaveError({ error }: { error: unknown }) {
+	const { t } = useTranslation();
+	return error ? <p role="alert" className="text-sm text-error">{apiErrorMessage(error, t("bots.saveFailed"))}</p> : null;
+}
+
+/** The bot's name, saved when the field is left or Enter is pressed; Escape puts it back. */
+function NameRow({ bot }: { bot: Bot }) {
+	const { t } = useTranslation();
+	const update = useUpdateBot();
+	const [name, setName] = useState(bot.name);
+	useEffect(() => setName(bot.name), [bot.name]);
+	const save = () => {
+		const next = name.trim();
+		if (!next || next === bot.name) {
+			setName(bot.name);
+			return;
+		}
+		update.mutate({ botId: bot.id, name: next });
+	};
+	return (
+		<SettingsRow label={t("bots.name")} description={update.error ? <SaveError error={update.error} /> : undefined}>
+			<Input
+				aria-label={t("bots.name")}
+				value={name}
+				maxLength={64}
+				disabled={update.isPending}
+				onChange={(event) => setName(event.target.value)}
+				onBlur={save}
+				onKeyDown={(event) => {
+					if (event.key === "Enter") event.currentTarget.blur();
+					if (event.key === "Escape") {
+						event.stopPropagation();
+						setName(bot.name);
+						event.currentTarget.blur();
+					}
+				}}
+				className="w-56 max-w-full"
+			/>
+		</SettingsRow>
+	);
+}
+
+function GeneralSection({ bot, onDelete }: { bot: Bot; onDelete: () => void }) {
+	const { t } = useTranslation();
+	const agent = bot.settings.orchestrator?.agent || bot.settings.worker?.agent;
+	const model = (bot.settings.orchestrator?.agent ? bot.settings.orchestrator.agentConfig : bot.settings.worker?.agentConfig)?.model;
+	return (
+		<div className="flex flex-col gap-4">
+			<SettingsSection title={t("bots.settings.general")} titleHidden grouped>
+				<NameRow bot={bot} />
+				{agent ? (
+					<SettingsRow label={t("bots.agent")}>
+						<span className="flex min-w-0 items-center gap-2 text-sm text-foreground">
+							<ProviderMark provider={agent} />
+							<span className="truncate">{agentLabel(agent)}</span>
+							{model ? <span className="truncate text-xs text-muted-foreground">{model}</span> : null}
+						</span>
+					</SettingsRow>
+				) : null}
+			</SettingsSection>
+			<SettingsSection title={t("bots.settings.delete")} titleHidden grouped>
+				<SettingsRow label={<span className="text-error">{t("bots.settings.delete")}</span>} description={t("bots.settings.deleteHint")}>
+					<Button variant="destructive-ghost" size="sm" onClick={onDelete}>{t("bots.delete.confirm")}</Button>
+				</SettingsRow>
+			</SettingsSection>
+		</div>
+	);
+}
+
+/** The bot's standing instructions (its rules), saved with Save. */
+function InstructionsSection({ bot }: { bot: Bot }) {
+	const { t } = useTranslation();
+	const update = useUpdateBot();
+	const saved = bot.settings.rules ?? "";
+	const [rules, setRules] = useState(saved);
+	useEffect(() => setRules(saved), [saved]);
+	const changed = rules.trim() !== saved.trim();
+	return (
+		<SettingsSection title={t("bots.settings.instructions")} titleHidden>
+			<p className="text-control text-settings-muted">{t("bots.settings.rulesHint")}</p>
+			<Textarea
+				aria-label={t("bots.settings.instructions")}
+				value={rules}
+				rows={12}
+				maxLength={16384}
+				placeholder={t("bots.settings.rulesPlaceholder")}
+				disabled={update.isPending}
+				onChange={(event) => setRules(event.target.value)}
+			/>
+			<SaveError error={update.error} />
+			<div className="flex justify-end">
+				<Button
+					variant="primary"
+					size="sm"
+					disabled={!changed || update.isPending}
+					onClick={() => update.mutate({ botId: bot.id, settings: { ...bot.settings, rules: rules.trim() || undefined } })}
+				>
+					{t("bots.save")}
+				</Button>
+			</div>
+		</SettingsSection>
+	);
+}
+
+/** How many sessions the bot may start for one request before it asks; 0 never asks. */
+function ApprovalsSection({ bot }: { bot: Bot }) {
+	const { t } = useTranslation();
+	const update = useUpdateBot();
+	const saved = bot.settings.askBeforeSessions ?? 0;
+	const [value, setValue] = useState(String(saved));
+	useEffect(() => setValue(String(saved)), [saved]);
+	const save = () => {
+		const next = Math.max(0, Math.floor(Number(value)) || 0);
+		setValue(String(next));
+		if (next !== saved) update.mutate({ botId: bot.id, settings: { ...bot.settings, askBeforeSessions: next || undefined } });
+	};
+	return (
+		<SettingsSection title={t("bots.settings.approvals")} titleHidden grouped>
+			<SettingsRow
+				label={t("bots.settings.askBefore")}
+				description={update.error ? <SaveError error={update.error} /> : t("bots.settings.askBeforeHint")}
+			>
+				<Input
+					aria-label={t("bots.settings.askBefore")}
+					type="number"
+					min={0}
+					max={99}
+					value={value}
+					disabled={update.isPending}
+					onChange={(event) => setValue(event.target.value)}
+					onBlur={save}
+					onKeyDown={(event) => {
+						if (event.key === "Enter") event.currentTarget.blur();
+					}}
+					className="w-20 text-right tabular-nums"
+				/>
+			</SettingsRow>
+		</SettingsSection>
+	);
+}
+
+/**
+ * A bot's settings, in the same dialog project settings use: its sections at
+ * the left, the open one at the right. It holds what the bots API already
+ * saves and the bot already follows: name, its standing instructions, its
+ * repos, and how many sessions it starts before asking. The bot's look stays
+ * in its side panel. Every change saves through the bots API.
+ */
+export function BotSettingsDialog({ bot, open, onOpenChange }: {
+	bot: Bot;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+}) {
+	const { t } = useTranslation();
+	const [section, setSection] = useState<SectionId>("general");
+	const [deleting, setDeleting] = useState(false);
+	useEffect(() => {
+		if (open) setSection("general");
+	}, [open]);
+	const nav: { id: SectionId; label: string; icon: AppIcon }[] = [
+		{ id: "general", label: t("bots.settings.general"), icon: Settings },
+		{ id: "instructions", label: t("bots.settings.instructions"), icon: FileText },
+		{ id: "repos", label: t("bots.repos.title"), icon: Folder },
+		{ id: "approvals", label: t("bots.settings.approvals"), icon: ShieldCheck },
+	];
+	const title = nav.find((item) => item.id === section)?.label ?? "";
+	return (
+		<>
+			<Dialog.Root open={open} onOpenChange={onOpenChange}>
+				<Dialog.Portal>
+					<Dialog.Overlay className="dialog-overlay z-[calc(var(--z-overlay)-1)] animate-overlay-in motion-reduce:animate-none" />
+					<Dialog.Content
+						aria-modal="true"
+						data-bot-settings=""
+						className={cn(
+							settingsDialogSurfaceClass,
+							"fixed left-1/2 top-1/2 z-overlay h-[min(40rem,calc(100vh-3rem))] w-(--size-settings-dialog-wide) max-h-none -translate-x-1/2 -translate-y-1/2 origin-center overflow-hidden p-0 animate-modal-in motion-reduce:animate-none sm:rounded-lg",
+						)}
+					>
+						<div className="flex h-full min-h-0">
+							<aside className="flex w-48 shrink-0 flex-col border-r border-(--color-border-settings-dialog-header) bg-card">
+								<p className="flex min-w-0 items-center gap-2 px-3 pb-2 pt-3 text-sm font-semibold text-foreground">
+									<BotMascot color={bot.color} size="sm" />
+									<span className="min-w-0 truncate">{bot.name}</span>
+								</p>
+								<nav aria-label={t("settings.navSectionsAria")} className="flex flex-col gap-0.5 p-2 pt-0">
+									{nav.map(({ id, label, icon: Icon }) => (
+										<Pressable
+											key={id}
+											aria-current={section === id ? "page" : undefined}
+											data-active={section === id}
+											className={cn(NAV_ROW_HIGHLIGHT_HOST_CLASS, "flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted-foreground")}
+											onClick={() => setSection(id)}
+										>
+											<NavRowHighlight active={section === id} />
+											<Icon aria-hidden="true" className="relative z-[1] size-icon-md shrink-0" />
+											<span className="relative z-[1] min-w-0 flex-1 truncate">{label}</span>
+										</Pressable>
+									))}
+								</nav>
+							</aside>
+							<div className="flex min-w-0 flex-1 flex-col bg-card">
+								<DialogHeader className={cn(settingsDialogHeaderClass, "flex h-auto shrink-0 flex-row items-center justify-between border-b-0 py-3 pl-(--size-modal-padding) pr-3")}>
+									<Dialog.Title className="settings-dialog-title">{title}</Dialog.Title>
+									<Dialog.Description className="sr-only">{t("bots.settings.description", { name: bot.name })}</Dialog.Description>
+									<CloseButton aria-label={t("settings.close")} onClick={() => onOpenChange(false)} />
+								</DialogHeader>
+								<div className={cn(settingsDialogBodyClass, "settings-dialog-body flex-1 px-(--size-modal-padding) pt-0")}>
+									{section === "general" ? (
+										<GeneralSection
+											bot={bot}
+											onDelete={() => {
+												onOpenChange(false);
+												setDeleting(true);
+											}}
+										/>
+									) : section === "instructions" ? (
+										<InstructionsSection bot={bot} />
+									) : section === "repos" ? (
+										<BotReposSection bot={bot} hideTitle />
+									) : (
+										<ApprovalsSection bot={bot} />
+									)}
+								</div>
+							</div>
+						</div>
+					</Dialog.Content>
+				</Dialog.Portal>
+			</Dialog.Root>
+			<DeleteBotDialog bot={bot} open={deleting} onOpenChange={setDeleting} />
+		</>
+	);
+}

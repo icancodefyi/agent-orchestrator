@@ -31,6 +31,9 @@ vi.mock("../../hooks/useBots", async (importOriginal) => ({
 	useUpdateBot: () => ({ mutate: update, isPending: false }),
 }));
 vi.mock("../../hooks/useWorkspaceQuery", () => ({ useWorkspaceSession: () => ({ data: state.home }) }));
+vi.mock("./BotSettingsDialog", () => ({
+	BotSettingsDialog: ({ open }: { open: boolean }) => (open ? <div data-testid="bot-settings" /> : null),
+}));
 vi.mock("../chat/SessionChatSurface", () => ({
 	SessionChatSurface: (props: { session: { id: string }; timelineStart?: React.ReactNode }) => {
 		surface(props);
@@ -243,4 +246,17 @@ describe("BotChatView", () => {
 		expect(screen.getByRole("alert")).toBeInTheDocument();
 		expect(surface).not.toHaveBeenCalled();
 	});
+
+	it("opens the bot's settings from the top bar gear, which hides while setup is open", async () => {
+		const { unmount } = render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
+		expect(screen.queryByTestId("bot-settings")).not.toBeInTheDocument();
+		await userEvent.click(screen.getByRole("button", { name: "Bot settings" }));
+		expect(screen.getByTestId("bot-settings")).toBeInTheDocument();
+		unmount();
+		state.bot = { ...bot, repos: [] };
+		state.last = { isSuccess: true, data: null };
+		render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
+		expect(screen.queryByRole("button", { name: "Bot settings" })).not.toBeInTheDocument();
+	});
+
 });

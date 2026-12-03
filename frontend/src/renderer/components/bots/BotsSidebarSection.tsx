@@ -1,5 +1,5 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { MoreVertical, Plus, Trash2 } from "@/components/app-icons";
+import { MoreVertical, Plus, Settings, Trash2 } from "@/components/app-icons";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStartBotCreation } from "../../hooks/useBotCreation";
@@ -15,6 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../ui/dr
 import { Pressable } from "../ui/pressable";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { BotMascot } from "./BotMascot";
+import { BotSettingsDialog } from "./BotSettingsDialog";
 import { DeleteBotDialog } from "./DeleteBotDialog";
 
 /** What the sidebar's own section header takes, so this section's header matches the others. */
@@ -157,9 +158,17 @@ function LiveBotRow({ bot, active }: { bot: Bot; active: boolean }) {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const [confirming, setConfirming] = useState(false);
+	const [settingsOpen, setSettingsOpen] = useState(false);
 	const [menuOpen, setMenuOpen] = useState(false);
 	// The ⋮ button and right-click show these same rows, as a project row's do.
 	const menuEntries: MenuEntry[] = [
+		{
+			kind: "item",
+			id: "settings",
+			icon: <Settings aria-hidden="true" />,
+			label: t("bots.settings.open"),
+			onSelect: () => setSettingsOpen(true),
+		},
 		{
 			kind: "item",
 			id: "delete",
@@ -229,6 +238,7 @@ function LiveBotRow({ bot, active }: { bot: Bot; active: boolean }) {
 				</ContextMenuContent>
 			</ContextMenu>
 			<DeleteBotDialog bot={bot} open={confirming} onOpenChange={setConfirming} />
+			<BotSettingsDialog bot={bot} open={settingsOpen} onOpenChange={setSettingsOpen} />
 		</li>
 	);
 }
