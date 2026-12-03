@@ -68,11 +68,25 @@ describe("BotSettingsDialog", () => {
 	it("saves how many sessions the bot starts before asking", async () => {
 		render(<BotSettingsDialog bot={bot} open onOpenChange={vi.fn()} />);
 		await section("Approvals");
-		const field = screen.getByRole("spinbutton", { name: "Ask before starting sessions" });
-		expect(field).toHaveValue(0);
+		const field = screen.getByRole("textbox", { name: "Ask before starting sessions" });
+		expect(field).toHaveValue("0");
 		await userEvent.clear(field);
 		await userEvent.type(field, "3{Enter}");
 		expect(update).toHaveBeenCalledWith({ botId: "b1", settings: { version: 1, rules: "Be brief", orchestrator: { agent: "codex" }, askBeforeSessions: 3 } });
+	});
+
+	it("steps the sessions count with the arrow keys and keeps it to digits", async () => {
+		render(<BotSettingsDialog bot={bot} open onOpenChange={vi.fn()} />);
+		await section("Approvals");
+		const field = screen.getByRole("textbox", { name: "Ask before starting sessions" });
+		await userEvent.click(field);
+		await userEvent.keyboard("{ArrowUp}{ArrowUp}");
+		expect(field).toHaveValue("2");
+		await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
+		expect(field).toHaveValue("0");
+		await userEvent.clear(field);
+		await userEvent.type(field, "x5");
+		expect(field).toHaveValue("5");
 	});
 
 	it("shows the repos card under Repos", async () => {

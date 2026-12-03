@@ -145,19 +145,26 @@ function ApprovalsSection({ bot }: { bot: Bot }) {
 				label={t("bots.settings.askBefore")}
 				description={update.error ? <SaveError error={update.error} /> : t("bots.settings.askBeforeHint")}
 			>
+				{/* The same compact number box as a project step's time limit: digits
+				    only, no spinner, ↑/↓ step it (Shift by 10). */}
 				<Input
 					aria-label={t("bots.settings.askBefore")}
-					type="number"
-					min={0}
-					max={99}
+					autoComplete="off"
+					inputMode="numeric"
+					maxLength={2}
 					value={value}
 					disabled={update.isPending}
-					onChange={(event) => setValue(event.target.value)}
+					onChange={(event) => setValue(event.target.value.replace(/[^0-9]/g, ""))}
 					onBlur={save}
 					onKeyDown={(event) => {
 						if (event.key === "Enter") event.currentTarget.blur();
+						if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+						event.preventDefault();
+						const step = event.shiftKey ? 10 : 1;
+						const current = Number(value) || 0;
+						setValue(String(Math.min(99, Math.max(0, event.key === "ArrowUp" ? current + step : current - step))));
 					}}
-					className="w-20 text-right tabular-nums"
+					className="h-7 w-12 px-2 text-right text-xs tabular-nums"
 				/>
 			</SettingsRow>
 		</SettingsSection>
