@@ -2332,7 +2332,7 @@ const ProjectItem = memo(function ProjectItem({
 										</Tooltip>
 									</>
 								) : null}
-								{/* A shared project has a menu only to leave it. */}
+								{/* A shared project shows its ⋯ menu (the same rows as its right-click menu) only when it can be left. */}
 								{(workspace.shared && !leaveOrgId) || isStandalone ? null : (
 									<>
 										<DropdownMenu>
