@@ -42,6 +42,7 @@ import { OrchestratorReplacementDialog } from "../components/OrchestratorReplace
 import { RestartToUpdateDialog } from "../components/RestartToUpdateDialog";
 import { SessionImportDialog } from "../components/SessionImportDialog";
 import { MoveSessionDialog } from "../components/MoveSessionDialog";
+import { LeaveShareDialog } from "../components/LeaveShareDialog";
 import { useFinishUnfinishedMoves } from "../lib/move-finish";
 import { Sidebar } from "../components/Sidebar";
 import type { CreateProjectInput } from "../components/CreateProjectFlow";
@@ -1770,6 +1771,7 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 				<RestartToUpdateDialog />
 				<SessionImportDialog />
 				<MoveSessionDialog />
+				<LeaveShareDialog />
 				<UnfinishedMoves />
 				{quitConfirmDialog}
 				<KeyboardShortcutsDialog
