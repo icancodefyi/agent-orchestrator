@@ -26,6 +26,7 @@ vi.mock("./BotRepoSetup", () => ({
 	BotRepoSetupQueue: ({ items }: { items: { path: string }[] }) => <p>Set up {items.map((item) => item.path).join(", ")}</p>,
 }));
 
+import { TooltipProvider } from "../ui/tooltip";
 import { BotSetup } from "./BotSetup";
 
 const bot: Bot = {
@@ -45,7 +46,7 @@ let latest: BotSetupRecord = {};
 function Harness({ initial = {}, withBot = bot }: { initial?: BotSetupRecord; withBot?: Bot }) {
 	const [record, setRecord] = useState<BotSetupRecord>(initial);
 	latest = record;
-	return <BotSetup bot={withBot} record={record} onRecord={setRecord} />;
+	return <TooltipProvider><BotSetup bot={withBot} record={record} onRecord={setRecord} /></TooltipProvider>;
 }
 
 const REPOS_QUESTION = "Which repos should I coordinate?";
@@ -143,4 +144,28 @@ describe("BotSetup", () => {
 		expect(latest.repos).toBeUndefined();
 		expect(reposCard()).toBeInTheDocument();
 	});
+
+	it("flags a picked folder that can never be a repo on its row, and holds Continue until it is unpicked", async () => {
+		checkRepo.mockImplementation(async (path: string) => {
+			if (path === "/src/api") throw { code: "BOT_FOLDER_HOLDS_REPOS", message: "this folder has git repos inside it; add those repos instead: web" };
+			return { path, name: path.split("/").pop(), ready: true };
+		});
+		render(<Harness />);
+		const card = reposCard();
+		await userEvent.click(within(card).getByRole("button", { name: /^api/ }));
+		const warning = await within(card).findByRole("button", { name: /this folder has git repos inside it/ });
+		expect(warning).toBeInTheDocument();
+		expect(within(card).getByRole("button", { name: "Continue" })).toBeDisabled();
+		await userEvent.click(within(card).getByRole("button", { name: /^api/ }));
+		expect(within(card).queryByRole("button", { name: /this folder has git repos inside it/ })).not.toBeInTheDocument();
+	});
+
+	it("says where a set-up repo went on its answer, with Open on GitHub", () => {
+		render(<Harness initial={{ repos: { names: ["web", "notes"], onGitHub: [{ name: "notes", repository: "me/notes", url: "https://github.com/me/notes", private: true }] }, done: true }} />);
+		const answers = screen.getByRole("list", { name: "Setup answers" });
+		expect(answers).toHaveTextContent("On GitHub as me/notes · Private");
+		expect(within(answers).getAllByRole("button", { name: "Open on GitHub" })).toHaveLength(1);
+		expect(within(answers).queryByRole("button", { name: "Change" })).toBeInTheDocument();
+	});
+
 });
