@@ -6644,6 +6644,7 @@
 	"bots.repoSetup.planning": "Смотрю, что войдёт в первый коммит…",
 	"bots.repoSetup.planFailed": "Не удалось показать первый коммит.",
 	"bots.repoSetup.gitignore": "Добавить .gitignore",
+	"bots.repoSetup.gitignoreHint": "чтобы они не попали в репозиторий",
 	"bots.repoSetup.back": "Назад",
 	"bots.repoSetup.apply": "Создать и отправить",
 	"bots.repoSetup.applyFailed": "Не удалось настроить этот репозиторий.",

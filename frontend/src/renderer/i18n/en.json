@@ -6251,6 +6251,7 @@
 	"bots.repoSetup.planning": "Looking at what the first commit will hold…",
 	"bots.repoSetup.planFailed": "Couldn't preview the first commit.",
 	"bots.repoSetup.gitignore": "Add a .gitignore",
+	"bots.repoSetup.gitignoreHint": "so these stay out",
 	"bots.repoSetup.back": "Back",
 	"bots.repoSetup.apply": "Create and push",
 	"bots.repoSetup.applyFailed": "Couldn't set up this repo.",

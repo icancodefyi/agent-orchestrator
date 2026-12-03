@@ -6271,6 +6271,7 @@
 	"bots.repoSetup.planning": "첫 커밋에 들어갈 내용을 확인하는 중…",
 	"bots.repoSetup.planFailed": "첫 커밋을 미리 볼 수 없습니다.",
 	"bots.repoSetup.gitignore": ".gitignore 추가",
+	"bots.repoSetup.gitignoreHint": "이 항목들이 제외되도록",
 	"bots.repoSetup.back": "뒤로",
 	"bots.repoSetup.apply": "만들고 푸시",
 	"bots.repoSetup.applyFailed": "이 저장소를 설정할 수 없습니다.",

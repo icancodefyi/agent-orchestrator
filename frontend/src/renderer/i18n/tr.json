@@ -6251,6 +6251,7 @@
 	"bots.repoSetup.planning": "İlk commit'in içeriği inceleniyor…",
 	"bots.repoSetup.planFailed": "İlk commit önizlenemedi.",
 	"bots.repoSetup.gitignore": ".gitignore ekle",
+	"bots.repoSetup.gitignoreHint": "bunlar dışarıda kalsın diye",
 	"bots.repoSetup.back": "Geri",
 	"bots.repoSetup.apply": "Oluştur ve gönder",
 	"bots.repoSetup.applyFailed": "Bu depo ayarlanamadı.",

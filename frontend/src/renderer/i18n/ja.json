@@ -6271,6 +6271,7 @@
 	"bots.repoSetup.planning": "最初のコミットの内容を確認しています…",
 	"bots.repoSetup.planFailed": "最初のコミットをプレビューできませんでした。",
 	"bots.repoSetup.gitignore": ".gitignore を追加",
+	"bots.repoSetup.gitignoreHint": "これらを除外したままにします",
 	"bots.repoSetup.back": "戻る",
 	"bots.repoSetup.apply": "作成してプッシュ",
 	"bots.repoSetup.applyFailed": "このリポジトリを設定できませんでした。",

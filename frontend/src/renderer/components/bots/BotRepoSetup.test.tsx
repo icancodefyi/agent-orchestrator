@@ -102,14 +102,14 @@ describe("BotRepoSetupQueue", () => {
 		expect(review).toHaveTextContent("214 files in the first commit");
 		expect(review).toHaveTextContent("node_modules/");
 		expect(review).toHaveTextContent(".env.localmay hold secrets");
-		expect(within(review).getByRole("checkbox", { name: "Add a .gitignore" })).toBeChecked();
+		expect(within(review).getByRole("switch", { name: /Add a .gitignore/ })).toBeChecked();
 		expect(within(review).getByRole("combobox", { name: "Owner" })).toHaveTextContent("me");
 		expect(plans).toHaveBeenLastCalledWith({ path: "/src/scratch", option: "create_github", owner: "me", name: "scratch", private: true, gitignore: true }, true);
 
 		const name = within(review).getByRole("textbox", { name: "Name" });
 		await userEvent.clear(name);
 		await userEvent.type(name, "proto");
-		await userEvent.click(within(review).getByRole("checkbox", { name: "Add a .gitignore" }));
+		await userEvent.click(within(review).getByRole("switch", { name: /Add a .gitignore/ }));
 		await userEvent.click(within(review).getByRole("button", { name: "Create and push" }));
 		expect(apply).toHaveBeenCalledWith(
 			{ path: "/src/scratch", option: "create_github", owner: "me", name: "proto", private: true, gitignore: false, pushSecrets: false },
@@ -235,7 +235,7 @@ describe("BotRepoSetupQueue", () => {
 		render(<BotRepoSetupQueue items={[{ path: "/src/scratch", check: notGit("/src/scratch", "scratch") }]} onReady={vi.fn()} onPickOther={vi.fn()} />);
 		await userEvent.keyboard("a");
 		const review = screen.getByRole("group", { name: "Review before pushing scratch" });
-		await userEvent.click(within(review).getByRole("checkbox", { name: "Add a .gitignore" }));
+		await userEvent.click(within(review).getByRole("switch", { name: /Add a .gitignore/ }));
 		const warning = review.querySelector("[data-bot-repo-secrets]") as HTMLElement;
 		expect(warning).toHaveTextContent("Tick Add a .gitignore to leave them out.");
 		expect(warning).toHaveTextContent("Anyone with access to the repo could read them");

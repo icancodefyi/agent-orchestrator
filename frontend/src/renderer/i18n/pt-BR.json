@@ -6463,6 +6463,7 @@
 	"bots.repoSetup.planning": "Verificando o que o primeiro commit terá…",
 	"bots.repoSetup.planFailed": "Não foi possível pré-visualizar o primeiro commit.",
 	"bots.repoSetup.gitignore": "Adicionar um .gitignore",
+	"bots.repoSetup.gitignoreHint": "para que fiquem de fora",
 	"bots.repoSetup.back": "Voltar",
 	"bots.repoSetup.apply": "Criar e enviar",
 	"bots.repoSetup.applyFailed": "Não foi possível configurar este repo.",

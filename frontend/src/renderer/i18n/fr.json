@@ -6463,6 +6463,7 @@
 	"bots.repoSetup.planning": "Examen du contenu du premier commit…",
 	"bots.repoSetup.planFailed": "Impossible d'afficher l'aperçu du premier commit.",
 	"bots.repoSetup.gitignore": "Ajouter un .gitignore",
+	"bots.repoSetup.gitignoreHint": "pour les laisser de côté",
 	"bots.repoSetup.back": "Retour",
 	"bots.repoSetup.apply": "Créer et pousser",
 	"bots.repoSetup.applyFailed": "Impossible de configurer ce dépôt.",

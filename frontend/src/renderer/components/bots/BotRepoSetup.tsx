@@ -1,4 +1,4 @@
-import { Check, Circle, LoaderCircle, X } from "@/components/app-icons";
+import { Check, Circle, EyeOff, FileText, LoaderCircle, TriangleAlert, X } from "@/components/app-icons";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -20,6 +20,7 @@ import { BotMascot } from "./BotMascot";
 import { Checkbox } from "../ui/checkbox";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
+import { Switch } from "../ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { type Choice, QuestionCard, SETUP_CARD_CLASS } from "./SetupQuestionCard";
 
@@ -356,11 +357,12 @@ function RepoReviewCard({ item, look, position, onBack, onDone }: {
 			}}
 		>
 			<p className="px-1 text-sm font-medium text-foreground">{t("bots.repoSetup.reviewQuestion", { name: check.name })}</p>
-			<div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-1">
+			{/* The three controls share one column, as wide as the widest, so the name field matches the two pickers. */}
+			<div className="grid w-fit max-w-full grid-cols-[auto_minmax(10rem,max-content)] items-center gap-x-3 gap-y-2 px-1">
 				<Label htmlFor="bot-repo-setup-owner" className="text-sm text-muted-foreground">{t("bots.repoSetup.owner")}</Label>
 				{owners.length ? (
 					<Select value={owner} onValueChange={setOwner} disabled={busy}>
-						<SelectTrigger id="bot-repo-setup-owner" className="w-fit min-w-40">
+						<SelectTrigger id="bot-repo-setup-owner" className="w-full min-w-40">
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent position="popper" side="bottom" align="start" sideOffset={4}>
@@ -387,11 +389,12 @@ function RepoReviewCard({ item, look, position, onBack, onDone }: {
 					disabled={busy}
 					maxLength={100}
 					onChange={(event) => setName(event.target.value)}
-					className="h-8"
+					size={12}
+					className="h-8 w-full"
 				/>
 				<Label htmlFor="bot-repo-setup-visibility" className="text-sm text-muted-foreground">{t("bots.repoSetup.visibility")}</Label>
 				<Select value={visibility} onValueChange={(value) => setVisibility(value === "public" ? "public" : "private")} disabled={busy}>
-					<SelectTrigger id="bot-repo-setup-visibility" className="w-fit min-w-40">
+					<SelectTrigger id="bot-repo-setup-visibility" className="w-full min-w-40">
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent position="popper" side="bottom" align="start" sideOffset={4}>
@@ -406,7 +409,8 @@ function RepoReviewCard({ item, look, position, onBack, onDone }: {
 					<p className="text-sm text-muted-foreground">{apiErrorMessage(plan.error, t("bots.repoSetup.planFailed"))}</p>
 				) : shown ? (
 					<>
-						<p className="text-sm text-foreground">
+						<p className="flex items-center gap-2.5 text-sm text-foreground">
+							<FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
 							{!shown.newCommit
 								? t("bots.repoSetup.pushAsIs")
 								: shown.includedFiles === 0
@@ -414,13 +418,22 @@ function RepoReviewCard({ item, look, position, onBack, onDone }: {
 									: t("bots.repoSetup.included", { count: shown.includedFiles })}
 						</p>
 						{leftOut.length ? (
-							<div className="flex flex-col gap-1">
-								<span className="text-xs font-medium text-muted-foreground">{t("bots.repoSetup.leftOut")}</span>
+							<div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+								<EyeOff aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+								<span className="text-sm text-muted-foreground">{t("bots.repoSetup.leftOut")}</span>
 								<ul className="flex flex-wrap gap-1.5">
 									{leftOut.slice(0, LEFT_OUT_SHOWN).map((group) => (
-										<li key={group.name} className="rounded-md bg-muted px-2 py-0.5 font-mono text-xs text-foreground" title={group.secret ? t("bots.repoSetup.secret") : undefined}>
+										<li
+											key={group.name}
+											className={cn(
+												"flex items-center gap-1.5 rounded-md bg-muted px-2 py-0.5 font-mono text-xs text-foreground",
+												group.secret && "ring-1 ring-inset ring-status-needs-you/60",
+											)}
+											title={group.secret ? t("bots.repoSetup.secret") : undefined}
+										>
+											{group.secret ? <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0 text-status-needs-you" /> : null}
 											{group.dir ? `${group.name}/` : group.name}
-											{group.secret ? <span className="ml-1.5 font-sans text-muted-foreground">{t("bots.repoSetup.secret")}</span> : null}
+											{group.secret ? <span className="font-sans text-muted-foreground">{t("bots.repoSetup.secret")}</span> : null}
 										</li>
 									))}
 									{leftOut.length > LEFT_OUT_SHOWN ? (
@@ -461,12 +474,11 @@ function RepoReviewCard({ item, look, position, onBack, onDone }: {
 					</div>
 				) : null}
 				{shown?.newCommit && ignoreLines.length ? (
-					<div className="flex flex-col gap-1 pt-1">
-						<div className="flex items-center gap-2">
-							<Checkbox id="bot-repo-setup-gitignore" checked={gitignore} disabled={busy} onCheckedChange={(value) => setGitignore(value === true)} />
-							<Label htmlFor="bot-repo-setup-gitignore" className="text-sm text-foreground">{t("bots.repoSetup.gitignore")}</Label>
-						</div>
-						<p className="pl-6 font-mono text-xs text-muted-foreground">{ignoreLines.join("  ")}</p>
+					<div className="flex items-center gap-2.5 pt-0.5" title={ignoreLines.join("\n")}>
+						<Switch id="bot-repo-setup-gitignore" checked={gitignore} disabled={busy} onCheckedChange={setGitignore} />
+						<Label htmlFor="bot-repo-setup-gitignore" className="text-sm text-foreground">
+							{t("bots.repoSetup.gitignore")} <span className="text-muted-foreground">{t("bots.repoSetup.gitignoreHint")}</span>
+						</Label>
 					</div>
 				) : null}
 			</div>

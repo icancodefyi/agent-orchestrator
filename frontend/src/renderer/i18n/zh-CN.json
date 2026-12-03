@@ -6253,6 +6253,7 @@
 	"bots.repoSetup.planning": "正在查看首次提交的内容…",
 	"bots.repoSetup.planFailed": "无法预览首次提交。",
 	"bots.repoSetup.gitignore": "添加 .gitignore",
+	"bots.repoSetup.gitignoreHint": "让这些保持排除",
 	"bots.repoSetup.back": "返回",
 	"bots.repoSetup.apply": "创建并推送",
 	"bots.repoSetup.applyFailed": "无法设置此仓库。",

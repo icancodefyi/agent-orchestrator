@@ -6271,6 +6271,7 @@
 	"bots.repoSetup.planning": "Prüfe, was der erste Commit enthält…",
 	"bots.repoSetup.planFailed": "Der erste Commit konnte nicht angezeigt werden.",
 	"bots.repoSetup.gitignore": ".gitignore hinzufügen",
+	"bots.repoSetup.gitignoreHint": "damit diese draußen bleiben",
 	"bots.repoSetup.back": "Zurück",
 	"bots.repoSetup.apply": "Erstellen und pushen",
 	"bots.repoSetup.applyFailed": "Dieses Repo konnte nicht eingerichtet werden.",
