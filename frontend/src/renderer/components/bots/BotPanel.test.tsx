@@ -4,13 +4,14 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bot } from "../../hooks/useBots";
 
-const { update, replace, sessionsState } = vi.hoisted(() => ({ update: vi.fn(), replace: vi.fn(), sessionsState: { list: [] as object[] } }));
+const { update, replace, checkRepo, sessionsState } = vi.hoisted(() => ({ update: vi.fn(), replace: vi.fn(), checkRepo: vi.fn(), sessionsState: { list: [] as object[] } }));
 
 vi.mock("../../hooks/useBots", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../../hooks/useBots")>()),
 	useUpdateBot: () => ({ mutate: update, isPending: false, error: null, reset: vi.fn() }),
 	useReplaceBotRepos: () => ({ mutateAsync: replace, isPending: false, error: null }),
 	useBotSessions: () => ({ data: sessionsState.list }),
+	checkBotRepo: checkRepo,
 }));
 vi.mock("./BotSessionList", () => ({ BotSessionList: () => <p>sessions</p> }));
 vi.mock("./BotRepoAdder", () => ({
@@ -38,6 +39,7 @@ describe("BotPanel", () => {
 	beforeEach(() => {
 		update.mockReset();
 		replace.mockReset().mockResolvedValue(undefined);
+		checkRepo.mockReset().mockImplementation(async (path: string) => ({ path, name: path.split("/").pop(), ready: true }));
 	});
 
 	it("renames the bot when the name field is left", async () => {
@@ -77,32 +79,6 @@ describe("BotPanel", () => {
 		expect(replace).toHaveBeenLastCalledWith({ botId: "b1", repos: [{ name: "web", path: "/src/web", setup: {} }, { path: "/src/new" }] });
 		await userEvent.click(screen.getByRole("button", { name: "Remove web" }));
 		expect(replace).toHaveBeenLastCalledWith({ botId: "b1", repos: [] });
-	});
-
-	it("offers a role when there is none, and saves it", async () => {
-		render(<BotPanel bot={bot} />);
-		expect(screen.getByRole("region", { name: "Role" })).toHaveTextContent("No role yet.");
-		await userEvent.click(screen.getByRole("button", { name: "Choose a role" }));
-		await userEvent.click(screen.getByRole("button", { name: "Orchestrator" }));
-		await userEvent.click(screen.getByRole("button", { name: "Save" }));
-		expect(update).toHaveBeenCalledWith({ botId: "b1", settings: { version: 1, role: "orchestrator" } }, expect.anything());
-	});
-
-	it("reads a bot saved as a specialist as Something else in its job's words, and saves it as custom", async () => {
-		render(<BotPanel bot={{ ...bot, settings: { version: 1, rules: "Be brief", role: "specialist" as "custom", roleDetail: "Keep CI green" } }} />);
-		const role = screen.getByRole("region", { name: "Role" });
-		expect(role).toHaveTextContent("Keep CI green");
-		expect(role).not.toHaveTextContent("Specialist");
-		await userEvent.click(screen.getByRole("button", { name: "Edit" }));
-		expect(screen.getAllByRole("button", { pressed: false }).map((button) => button.textContent)).toEqual(["Orchestrator", "Quick tasks"]);
-		const detail = screen.getByRole("textbox", { name: "Details" });
-		expect(detail).toHaveValue("Keep CI green");
-		await userEvent.clear(detail);
-		await userEvent.type(detail, "Review pull requests");
-		await userEvent.click(screen.getByRole("button", { name: "Save" }));
-		expect(update).toHaveBeenLastCalledWith({ botId: "b1", settings: { version: 1, rules: "Be brief", role: "custom", roleDetail: "Review pull requests" } }, expect.anything());
-		await userEvent.clear(screen.getByRole("textbox", { name: "Details" }));
-		expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 	});
 
 	it("shows no objective any more", () => {

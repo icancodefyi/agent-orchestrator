@@ -1,18 +1,9 @@
 import { Check, FolderOpen, GitBranch } from "@/components/app-icons";
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type Bot, botRepoInputs, useBots, useReplaceBotRepos, useUpdateBot } from "../../hooks/useBots";
+import { type Bot, botRepoInputs, checkBotRepo, useBots, useReplaceBotRepos } from "../../hooks/useBots";
 import { useWorkspaceQuery } from "../../hooks/useWorkspaceQuery";
 import { apiErrorMessage } from "../../lib/api-client";
-import {
-	BOT_ROLE_HINT_KEYS,
-	BOT_ROLE_LABEL_KEYS,
-	type BotRole,
-	botRoleOf,
-	botRoleWorksInSeveralRepos,
-	botSettingsWithRole,
-	NAMED_BOT_ROLES,
-} from "../../lib/bot-role";
 import {
 	answerSetup,
 	type BotSetupRecord,
@@ -21,7 +12,6 @@ import {
 	isLater,
 	openSetupStep,
 	reopenSetupStep,
-	setupRole,
 	setupSteps,
 } from "../../lib/bot-setup";
 import { botColorVar } from "../../lib/bot-palette";
@@ -32,10 +22,9 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { BotMascot } from "./BotMascot";
 import { useBotRepoAdding } from "./BotRepoAdder";
+import { BotRepoSetupQueue, type BotRepoToSetUp } from "./BotRepoSetup";
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
-/** The roles in the order the role question letters them. */
-const ROLE_ORDER: BotRole[] = [...NAMED_BOT_ROLES, "custom"];
 /** A question, open or answered, as a card in the bot's message. */
 const CARD_CLASS = "w-full max-w-[35rem] rounded-2xl bg-card px-1.5 pb-1.5 ring-1 ring-border";
 
@@ -55,11 +44,8 @@ function LetterBadge({ letter, color, picked, children }: { letter?: string; col
 	);
 }
 
-function useSetupQuestion(record: BotSetupRecord, step: BotSetupStep): string {
-	const { t } = useTranslation();
-	if (step === "role") return t("bots.setup.roleQuestion");
-	return botRoleWorksInSeveralRepos(setupRole(record)) ? t("bots.setup.reposQuestion") : t("bots.setup.repoQuestion");
-}
+/** The question each setup step asks: every bot is an orchestrator, so only its repos. */
+const SETUP_QUESTION_KEYS = { repos: "bots.setup.reposQuestion" } as const satisfies Record<BotSetupStep, string>;
 
 function SetupRecord({ bot, record, step, onChange, disabled }: {
 	bot: Bot;
@@ -69,7 +55,7 @@ function SetupRecord({ bot, record, step, onChange, disabled }: {
 	disabled?: boolean;
 }) {
 	const { t } = useTranslation();
-	const question = useSetupQuestion(record, step);
+	const question = t(SETUP_QUESTION_KEYS[step]);
 	const answer = record[step];
 	const change = onChange ? (
 		<Button variant="quiet" size="xs" className="ml-auto shrink-0 text-muted-foreground" disabled={disabled} onClick={onChange}>
@@ -82,14 +68,6 @@ function SetupRecord({ bot, record, step, onChange, disabled }: {
 		rows = (
 			<div className={rowClass}>
 				<span className="min-w-0 truncate text-muted-foreground">{t("bots.setup.later")}</span>
-				{change}
-			</div>
-		);
-	} else if ("role" in answer) {
-		rows = (
-			<div className={rowClass}>
-				<LetterBadge letter={LETTERS[ROLE_ORDER.indexOf(answer.role)]} color={bot.color} picked />
-				<span className="min-w-0 truncate">{answer.role === "custom" && answer.text ? answer.text : t(BOT_ROLE_LABEL_KEYS[answer.role])}</span>
 				{change}
 			</div>
 		);
@@ -324,8 +302,8 @@ export function BotSetupGreeting({ bot }: { bot: Bot }) {
 
 /**
  * A new bot's setup, asked at the top of its chat as the bot's first message:
- * the time and a greeting, then its questions one at a time (its role, then
- * its repos), each answered question kept as a record with Change. Answers
+ * the time and a greeting, then its question (every bot is an orchestrator,
+ * so only its repos), each answered question kept as a record with Change. Answers
  * save to the bot through the API and are never sent to it as messages. The
  * last answer marks the setup done; the chat stays as it is.
  */
@@ -335,15 +313,15 @@ export function BotSetup({ bot, record, onRecord }: {
 	onRecord: (record: BotSetupRecord) => void;
 }) {
 	const { t } = useTranslation();
-	const update = useUpdateBot();
 	const replaceRepos = useReplaceBotRepos();
 	const { data: bots = [] } = useBots();
 	const { data: workspaces = [] } = useWorkspaceQuery();
 	const [error, setError] = useState<string>();
+	// Picked folders that aren't Git repos on a remote yet, set up one at a time before the repos are saved.
+	const [toSetUp, setToSetUp] = useState<BotRepoToSetUp[]>();
+	const [checking, setChecking] = useState(false);
 	const step = openSetupStep(record);
-	// Only the question's wording depends on the role: every bot can pick several repos.
-	const coordinates = botRoleWorksInSeveralRepos(setupRole(record));
-	const busy = update.isPending || replaceRepos.isPending;
+	const busy = replaceRepos.isPending || checking;
 
 	const projects = useMemo(
 		() => workspaces
@@ -367,17 +345,6 @@ export function BotSetup({ bot, record, onRecord }: {
 		}
 	};
 
-	const pickRole = (role: BotRole, text?: string) =>
-		save(
-			() => update.mutateAsync({ botId: bot.id, settings: botSettingsWithRole(bot, role, text) }),
-			() => answerSetup(record, "role", text ? { role, text } : { role }),
-		);
-	// Add later leaves the role unset, clearing one picked before a Change.
-	const roleLater = () =>
-		save(
-			() => (botRoleOf(bot).role ? update.mutateAsync({ botId: bot.id, settings: botSettingsWithRole(bot, undefined) }) : Promise.resolve()),
-			() => answerSetup(record, "role", { later: true }),
-		);
 	const nameOf = (path: string) =>
 		bot.repos.find((repo) => repo.path === path)?.name
 		?? [...candidates, ...added].find((repo) => repo.path === path)?.name
@@ -390,7 +357,25 @@ export function BotSetup({ bot, record, onRecord }: {
 			}),
 			() => answerSetup(record, "repos", { names: paths.map(nameOf) }),
 		);
-	// Add later leaves the bot with no repo, clearing ones picked before a Change, as the role's does.
+	// A folder joins only once it's a Git repo on a remote: check the new ones first.
+	const continueRepos = async (paths: string[]) => {
+		setError(undefined);
+		setChecking(true);
+		let pending: BotRepoToSetUp[];
+		try {
+			const fresh = paths.filter((path) => !bot.repos.some((repo) => repo.path === path));
+			const checks = await Promise.all(fresh.map(async (path) => ({ path, check: await checkBotRepo(path) })));
+			pending = checks.filter((item) => !item.check.ready);
+		} catch (err) {
+			setError(apiErrorMessage(err, t("bots.repos.addFailed")));
+			return;
+		} finally {
+			setChecking(false);
+		}
+		if (pending.length) setToSetUp(pending);
+		else await setRepos(paths);
+	};
+	// Add later leaves the bot with no repo, clearing ones picked before a Change.
 	const reposLater = () =>
 		save(
 			() => (bot.repos.length > 0 ? replaceRepos.mutateAsync({ botId: bot.id, repos: [] }) : Promise.resolve()),
@@ -410,18 +395,7 @@ export function BotSetup({ bot, record, onRecord }: {
 			{t("bots.setup.later")}
 		</Button>
 	);
-	if (step === "role") {
-		choices = [
-			...NAMED_BOT_ROLES.map((role): Choice => ({
-				id: role,
-				label: t(BOT_ROLE_LABEL_KEYS[role]),
-				hint: t(BOT_ROLE_HINT_KEYS[role]),
-				onChoose: () => void pickRole(role),
-			})),
-			{ id: "custom", label: t("bots.setup.other"), field: { placeholder: t("bots.setup.otherPlaceholder"), onSubmit: (text) => void pickRole("custom", text) } },
-		];
-		footerEnd = later(() => void roleLater());
-	} else if (step === "repos") {
+	if (step === "repos") {
 		const shown = [...candidates, ...added.filter((repo) => !candidates.some((candidate) => candidate.path === repo.path)).map((repo) => ({ ...repo, lastUsed: false }))];
 		choices = shown.map((repo): Choice => ({
 			id: repo.path,
@@ -445,8 +419,8 @@ export function BotSetup({ bot, record, onRecord }: {
 		);
 		footerEnd = (
 			<>
-				{later(reposLater)}
-				<Button variant="primary" size="sm" disabled={busy || picked.length === 0} onClick={() => void setRepos(picked)}>
+				{later(() => void reposLater())}
+				<Button variant="primary" size="sm" disabled={busy || picked.length === 0} onClick={() => void continueRepos(picked)}>
 					{t("bots.setup.continue")}
 				</Button>
 			</>
@@ -457,10 +431,22 @@ export function BotSetup({ bot, record, onRecord }: {
 		<div className="flex flex-col gap-3.5" data-bot-setup="">
 			<BotSetupGreeting bot={bot} />
 			<BotSetupRecords bot={bot} record={record} disabled={busy} onChange={(answered) => onRecord(reopenSetupStep(record, answered))} />
-			{step ? (
+			{step === "repos" && toSetUp ? (
+				<BotRepoSetupQueue
+					items={toSetUp}
+					onReady={() => {
+						setToSetUp(undefined);
+						void setRepos(picked);
+					}}
+					onPickOther={(path) => {
+						setToSetUp(undefined);
+						setPicked((current) => current.filter((item) => item !== path));
+					}}
+				/>
+			) : step ? (
 				<QuestionCard
-					question={step === "role" ? t("bots.setup.roleQuestion") : coordinates ? t("bots.setup.reposQuestion") : t("bots.setup.repoQuestion")}
-					hint={step === "repos" ? t("bots.setup.pickMore") : undefined}
+					question={t(SETUP_QUESTION_KEYS[step])}
+					hint={t("bots.setup.pickMore")}
 					color={bot.color}
 					choices={choices}
 					busy={busy}

@@ -1411,6 +1411,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bots/folders/init": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make an empty or non-git folder a repo with main and an initial commit; a folder with files needs confirm */
+        post: operations["initBotFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bots/folders/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Say what a picked folder is and what adding it to a bot takes; changes nothing */
+        post: operations["inspectBotFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bots/folders/remote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give a repo an origin remote, by URL or a new GitHub repository; optional */
+        post: operations["setBotFolderRemote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bots/repos/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a setup option for a folder (Git, first commit, GitHub repository, push), then check it again */
+        post: operations["applyBotRepoSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bots/repos/apply/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a setup option for a folder, streaming each step as a server-sent event; the last event carries the result or the error */
+        post: operations["applyBotRepoSetupStream"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bots/repos/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Say whether a picked folder can be added to a bot, and if not what it lacks and how to fix it */
+        post: operations["checkBotRepo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bots/repos/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview a setup option for a folder: the repository and the first commit; changes nothing */
+        post: operations["planBotRepoSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/browser/chrome": {
         parameters: {
             query?: never;
@@ -6826,6 +6945,78 @@ export interface components {
         BotEnvelope: {
             bot: components["schemas"]["BotResponse"];
         };
+        BotFolderEnvelope: {
+            folder: components["schemas"]["BotFolderResponse"];
+        };
+        BotFolderGitHubRemote: {
+            name: string;
+            owner: string;
+            private?: null | boolean;
+        };
+        BotFolderPathRequest: {
+            path: string;
+        };
+        BotFolderResponse: {
+            hasGitignore: boolean;
+            /** @enum {string} */
+            kind: "repo" | "empty" | "files" | "unborn" | "inside_repo" | "unsupported";
+            needsConfirm: boolean;
+            nestedRepos?: string[];
+            originUrl?: string;
+            path: string;
+            repoRoot?: string;
+            suggestedGitignore?: string;
+        };
+        BotRepoCheck: {
+            gaps?: components["schemas"]["BotRepoGap"][];
+            name: string;
+            owners?: string[];
+            path: string;
+            ready: boolean;
+        };
+        BotRepoCheckEnvelope: {
+            check: components["schemas"]["BotRepoCheck"];
+        };
+        BotRepoFileGroup: {
+            dir: boolean;
+            files: number;
+            name: string;
+            secret?: boolean;
+        };
+        BotRepoGap: {
+            /** @enum {string} */
+            id: "not_git" | "no_remote";
+            options: components["schemas"]["BotRepoOption"][];
+        };
+        BotRepoInputField: {
+            choices?: string[];
+            default?: string;
+            id: string;
+            /** @enum {string} */
+            kind: "owner" | "text" | "choice";
+        };
+        BotRepoOption: {
+            /** @enum {string} */
+            id: "create_github" | "pick_other";
+            inputs?: components["schemas"]["BotRepoInputField"][];
+            recommended?: boolean;
+        };
+        BotRepoPlan: {
+            gitignore?: string;
+            included: components["schemas"]["BotRepoFileGroup"][];
+            /** Format: int64 */
+            includedBytes: number;
+            includedFiles: number;
+            leftOut: components["schemas"]["BotRepoFileGroup"][];
+            newCommit: boolean;
+            private: boolean;
+            repository: string;
+            secrets: string[];
+            steps: string[];
+        };
+        BotRepoPlanEnvelope: {
+            plan: components["schemas"]["BotRepoPlan"];
+        };
         BotRepoRequest: {
             /** @description Name workers use with ao spawn --repo. Empty derives it from the folder name. */
             name?: string;
@@ -6851,6 +7042,40 @@ export interface components {
             preRemove?: string[];
             symlinks?: string[];
         };
+        BotRepoSetupEnvelope: {
+            result: components["schemas"]["BotRepoSetupResult"];
+        };
+        BotRepoSetupInput: {
+            gitignore?: null | boolean;
+            name?: string;
+            option: string;
+            owner?: string;
+            path: string;
+            private?: null | boolean;
+            pushSecrets?: boolean;
+        };
+        BotRepoSetupProgress: {
+            /** @enum {string} */
+            state: "running" | "done";
+            /** @enum {string} */
+            step: "git_init" | "gitignore" | "first_commit" | "github_created" | "pushed";
+        };
+        BotRepoSetupResult: {
+            check: components["schemas"]["BotRepoCheck"];
+            repository?: string;
+            steps: components["schemas"]["BotRepoSetupStep"][];
+            url?: string;
+        };
+        BotRepoSetupStep: {
+            detail?: string;
+            /** @enum {string} */
+            id: "git_init" | "gitignore" | "first_commit" | "github_created" | "pushed";
+        };
+        BotRepoSetupStreamEvent: {
+            error?: components["schemas"]["APIError"];
+            progress?: components["schemas"]["BotRepoSetupProgress"];
+            result?: components["schemas"]["BotRepoSetupResult"];
+        };
         BotResponse: {
             color: string;
             /** Format: date-time */
@@ -6871,8 +7096,7 @@ export interface components {
             orchestrator?: components["schemas"]["RoleOverride"];
             reviewers?: components["schemas"]["DomainReviewerConfig"][];
             /** @enum {string} */
-            role?: "orchestrator" | "quick" | "custom";
-            roleDetail?: string;
+            role?: "orchestrator";
             rules?: string;
             version: number;
             worker?: components["schemas"]["RoleOverride"];
@@ -7795,7 +8019,7 @@ export interface components {
         };
         ControllersSignInAgentAccountAgainRequest: {
             /** @enum {string} */
-            method?: "browser" | "console" | "sso" | "setup_token" | "device_code" | "api_key" | "access_token";
+            method?: "browser" | "console" | "sso" | "setup_token" | "device_code" | "api_key" | "access_token" | "cloud_project";
             secret?: string;
         };
         ConversationAccountPayload: {
@@ -8577,6 +8801,11 @@ export interface components {
         };
         ImporterGitHubOwnersResult: {
             owners: components["schemas"]["ImporterGitHubOwner"][];
+        };
+        InitBotFolderRequest: {
+            confirm?: boolean;
+            gitignore?: null | string;
+            path: string;
         };
         InitializeRepositoryInput: {
             create?: boolean;
@@ -9685,6 +9914,7 @@ export interface components {
             recent: components["schemas"]["SessionStepResponse"][];
         };
         SessionAgentAccountsResponse: {
+            agy?: string;
             claude?: string;
             codex?: string;
         };
@@ -9738,6 +9968,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             harness?: string;
+            unfinished?: boolean;
             userRequest: string;
         };
         SessionImportCandidate: {
@@ -10195,6 +10426,11 @@ export interface components {
             /** @description Default model. Omit it to keep the saved model or use the first model the endpoint lists. */
             model?: string;
         };
+        SetBotFolderRemoteRequest: {
+            github?: components["schemas"]["BotFolderGitHubRemote"];
+            path: string;
+            url?: string;
+        };
         SetBrowserRemoteAccessRequest: {
             enabled: boolean;
         };
@@ -10568,10 +10804,10 @@ export interface components {
         };
         StartAgentAccountLoginRequest: {
             /** @enum {string} */
-            method?: "browser" | "console" | "sso" | "setup_token" | "device_code" | "api_key" | "access_token";
+            method?: "browser" | "console" | "sso" | "setup_token" | "device_code" | "api_key" | "access_token" | "cloud_project";
             name?: string;
             /** @enum {string} */
-            provider: "claude" | "codex";
+            provider: "claude" | "codex" | "agy";
             secret?: string;
         };
         StartAgentAccountLoginResponse: {
@@ -10579,7 +10815,7 @@ export interface components {
             authOperationId?: string;
             operationId?: string;
             /** @enum {string} */
-            provider: "claude" | "codex";
+            provider: "claude" | "codex" | "agy";
             shellTerminal?: components["schemas"]["CodexAccountLoginTerminalResponse"];
         };
         StartAgentAuthResponse: {
@@ -12651,7 +12887,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Agent account identifier; device-claude and device-codex are this computer's own logins. */
+                /** @description Agent account identifier; device-claude, device-codex and device-agy are this computer's own logins. */
                 accountId: string;
             };
             cookie?: never;
@@ -12701,7 +12937,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Agent account identifier; device-claude and device-codex are this computer's own logins. */
+                /** @description Agent account identifier; device-claude, device-codex and device-agy are this computer's own logins. */
                 accountId: string;
             };
             cookie?: never;
@@ -12764,7 +13000,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Agent account identifier; device-claude and device-codex are this computer's own logins. */
+                /** @description Agent account identifier; device-claude, device-codex and device-agy are this computer's own logins. */
                 accountId: string;
             };
             cookie?: never;
@@ -12836,7 +13072,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Agent account identifier; device-claude and device-codex are this computer's own logins. */
+                /** @description Agent account identifier; device-claude, device-codex and device-agy are this computer's own logins. */
                 accountId: string;
             };
             cookie?: never;
@@ -12877,7 +13113,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Agent account identifier; device-claude and device-codex are this computer's own logins. */
+                /** @description Agent account identifier; device-claude, device-codex and device-agy are this computer's own logins. */
                 accountId: string;
             };
             cookie?: never;
@@ -12949,7 +13185,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Agent account identifier; device-claude and device-codex are this computer's own logins. */
+                /** @description Agent account identifier; device-claude, device-codex and device-agy are this computer's own logins. */
                 accountId: string;
             };
             cookie?: never;
@@ -16209,6 +16445,453 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    initBotFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InitBotFolderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotFolderEnvelope"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    inspectBotFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotFolderPathRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotFolderEnvelope"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    setBotFolderRemote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetBotFolderRemoteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotFolderEnvelope"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    applyBotRepoSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotRepoSetupInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotRepoSetupEnvelope"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    applyBotRepoSetupStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotRepoSetupInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["BotRepoSetupStreamEvent"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    checkBotRepo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotFolderPathRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotRepoCheckEnvelope"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    planBotRepoSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotRepoSetupInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotRepoPlanEnvelope"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

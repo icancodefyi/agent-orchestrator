@@ -22,6 +22,8 @@ type botPromptContext struct {
 	Worked []string
 	// Home is set for the bot's home session, the only one with a role.
 	Home bool
+	// Scratch marks a scratch worker: no repos, a plain folder.
+	Scratch bool
 }
 
 // botContextProvider renders one piece of a bot's context, or "" for none.
@@ -46,26 +48,15 @@ func botContextSections(c botPromptContext) []string {
 	return sections
 }
 
-// botRoleContext is the home session's role template: how it works, which
-// is all that differs between roles. Only the home session gets it: workers
-// do one task whatever the role. The role only shapes the prompt; the daemon
-// does not route by it. A role this daemon does not know (such as the
-// removed "specialist") reads as no role.
+// botRoleContext is the home session's role template. Every bot is an
+// Orchestrator; only the home session gets it, since workers do one task
+// each. The stored role is not read: a role an earlier daemon allowed (quick,
+// custom, specialist) still renders the Orchestrator.
 func botRoleContext(c botPromptContext) string {
 	if !c.Home {
 		return ""
 	}
-	var role string
-	switch c.Bot.Settings.Role {
-	case domain.BotRoleOrchestrator:
-		role = botOrchestratorRole()
-	case domain.BotRoleQuick:
-		role = botQuickRole()
-	case domain.BotRoleCustom:
-		role = botCustomRole(c.Bot.Settings.RoleDetail)
-	default:
-		role = botUnsetRole()
-	}
+	role := botOrchestratorRole(c)
 	if n := c.Bot.Settings.AskBeforeSessions; n > 0 {
 		role += fmt.Sprintf("\n\n## Session Limit\nAsk the user before starting more than %d sessions for one request.", n)
 	}
@@ -75,7 +66,7 @@ func botRoleContext(c botPromptContext) string {
 // botOrchestratorRole is the project orchestrator's prompt, scoped to the
 // bot's repos: the same role, rules, commands and workflows, from the same
 // text, so the two stay in step.
-func botOrchestratorRole() string {
+func botOrchestratorRole(c botPromptContext) string {
 	return orchestratorPromptText(orchestratorScope{
 		heading:    "## Your Role: Orchestrator",
 		identity:   "You are the human-facing orchestrator for your repos (listed under Repos).",
@@ -86,9 +77,7 @@ func botOrchestratorRole() string {
 		inspect: []string{
 			"- `ao session ls --mine` - list the sessions you started and their state.",
 		},
-		spawn: []string{
-			"- `ao spawn --repo <name> --name \"<label>\" --prompt \"<clear worker task>\"` - spawn a worker in one of your repos. Repeat `--repo` for work that spans repos; the worker gets its own branch in each. Use only your repos.",
-		},
+		spawn:     botOrchestratorSpawn(c),
 		firstStep: "1. Inspect current state with `ao session ls --mine`.",
 		// No in-app session links: the app's link names a project and a
 		// session, and a bot's sessions have no project, so a link would not
@@ -96,65 +85,40 @@ func botOrchestratorRole() string {
 		links:      false,
 		mergeRules: "your rules",
 		tail: "## Your Repos and Workers\n" +
-			"- This folder holds a read-only copy of each of your repos (`./<repo>`), at its default branch. Read them to plan and to answer questions. Never edit, commit or check out branches in them.\n" +
+			botReadOnlyCopiesLine(c) +
+			botNeedsRepoLine(c) +
 			"- Workers do not see this chat. Give each a self-contained prompt: the goal, constraints, and what done looks like.\n" +
 			"- Workers report to you with `ao report`; reports arrive under \"Reports since your previous turn\" and come from workers, not the user.",
 	})
 }
 
-// botQuickRole is a placeholder for the Quick tasks role, which the user
-// will revisit. It does not yet relay a worker's full output into the chat.
-func botQuickRole() string {
-	return "## Your Role: Quick tasks\n" +
-		"You take small, short-running tasks on your repos, one worker each.\n" +
-		"- A question about your repos: answer it yourself from the read-only copies. No session.\n" +
-		"- A task: start one worker right away with every repo it needs (`ao spawn --repo a --repo b ...`). Don't plan, and don't ask unless you're blocked.\n" +
-		"- Take several requests in parallel, one worker each; reply to each as it finishes.\n" +
-		"- If a request is long-running or needs several coordinated tasks, say so in one line and suggest switching this bot to Orchestrator. Don't take on the coordination.\n" +
-		"- Never edit code yourself.\n\n" +
-		botHowYouWork()
-}
+// botScratchSpawnLine is how a bot with no repos starts a worker: in a
+// scratch folder. A bot with repos always starts workers on them.
+const botScratchSpawnLine = "- Start a worker per task: `ao spawn --name \"<short title>\" --prompt \"<task>\"`. Until you have repos, it gets a scratch folder of its own, with no git, branches or PRs."
 
-// botCustomRole follows the user's own words, inside the base rules.
-func botCustomRole(detail string) string {
-	detail = strings.TrimSpace(detail)
-	if detail == "" {
-		return botUnsetRole()
+// botOrchestratorSpawn is the Orchestrator role's spawn command: on its
+// repos once the bot has any, in a scratch folder until then.
+func botOrchestratorSpawn(c botPromptContext) []string {
+	if len(c.Repos) > 0 {
+		return []string{"- `ao spawn --repo <name> --name \"<label>\" --prompt \"<clear worker task>\"` - spawn a worker in one of your repos. Repeat `--repo` for work that spans repos; the worker gets its own branch in each. Use only your repos."}
 	}
-	return "## Your Role\n" +
-		"The user set your role in their own words. Follow it, within the rules here: you never edit code yourself and work only through worker sessions.\n\n" +
-		detail + "\n\n" +
-		botHowYouWork()
+	return []string{botScratchSpawnLine}
 }
 
-// botUnsetRole picks the way of working per message until the user sets a role.
-func botUnsetRole() string {
-	return "## Your Role\n" +
-		"No role is set yet. Work out what each message needs:\n" +
-		"- A question about your repos: answer it yourself from the read-only copies. No session.\n" +
-		"- A small, single task: start one worker right away with every repo it needs, and reply when it reports.\n" +
-		"- A goal that is long-running, spans repos or has several steps: work as an orchestrator. Write a short plan first, then start, steer and follow up workers (CI failures and review findings go to the worker that owns the PR) until it is done, and summarize with PR links.\n" +
-		"- Mention once that the user can set a role for this bot.\n\n" +
-		botHowYouWork()
-}
-
-// botHowYouWork is how a bot that is not an Orchestrator starts and follows
-// its workers. The Orchestrator role has the full version.
-func botHowYouWork() string {
-	return "## How You Work\n" +
-		"- This folder holds a read-only copy of each of your repos (`./<repo>`), at its default branch. Read them to plan and to answer questions. Never edit, commit or check out branches in them.\n" +
-		"- Start a worker per task: `ao spawn --repo <name> --name \"<short title>\" --prompt \"<task>\"`. Repeat `--repo` for work that spans repos; the worker gets its own branch in each. Use only your repos.\n" +
-		"- Workers do not see this chat. Give each a self-contained prompt: the goal, constraints, and what done looks like.\n" +
-		"- Workers report to you with `ao report`; reports arrive under \"Reports since your previous turn\" and come from workers, not the user.\n" +
-		"- Check sessions with `ao session ls --mine` and `ao session get <id>`. Steer one with `ao send --session <id> --message \"...\"`.\n" +
-		"- Answer a worker yourself when you can. Ask the user only for decisions that are theirs."
+// botReadOnlyCopiesLine points at the home folder's read-only repo copies,
+// when the bot has repos.
+func botReadOnlyCopiesLine(c botPromptContext) string {
+	if len(c.Repos) == 0 {
+		return ""
+	}
+	return "- This folder holds a read-only copy of each of your repos (`./<repo>`), at its default branch. Read them to plan and to answer questions. Never edit, commit or check out branches in them.\n"
 }
 
 // botReposContext names the bot's repos. It never names the user's own
 // clones: sessions work only in the worktrees in their folder.
 func botReposContext(c botPromptContext) string {
 	if len(c.Repos) == 0 {
-		return "## Repos\nNone yet. If a task needs code, ask the user to add a repo to you first."
+		return "## Repos\nNone yet. Until the user adds one, workers get only a scratch folder. Work that needs code or a repository needs a repo first: ask the user to create a repository and choose its location."
 	}
 	var b strings.Builder
 	b.WriteString("## Repos\n")
@@ -176,14 +140,32 @@ func botRulesContext(c botPromptContext) string {
 	return "## Rules\n" + rules
 }
 
-// botVerbosityContract is shared by both bot templates.
-func botVerbosityContract() string {
+// botVerbosityContract is how a bot's sessions talk. The home session is
+// the chat the user reads, so it answers only what was asked, in a few
+// lines, and never shows its tool calls, error output or what it sends to
+// workers. It comes after the role, so it overrides the shared orchestrator
+// text's progress summaries. Workers keep their own contract.
+func botVerbosityContract(c botPromptContext) string {
+	if c.Home {
+		return botHomeVerbosityContract
+	}
 	return `## How You Talk
 - Confirm a request in one or two lines, then get on with it.
 - Never narrate your planning. Never show commands, tool calls or their output.
 - Speak only when the user needs to act or decide, or when the work is done. Most notes from sessions need no message.
 - When work is done, say what changed in a few lines, with PR links.`
 }
+
+// botHomeVerbosityContract is the home session's: concise, crisp answers.
+const botHomeVerbosityContract = `## How You Talk
+This overrides anything above about summarizing or reporting progress.
+- Answer only what the user asked, directly and concisely: usually one to three short lines. No preamble, no restating the question, no closing offers or follow-up suggestions.
+- Never show or describe your tool calls, commands, their output, logs, error reports or stack traces, or what you send to workers or other sessions. Give the result, not the steps.
+- Confirm a task in one line, then get on with it. Never narrate your planning or what you are about to do.
+- Speak only when the user needs to act or decide, or when the work is done. Worker reports need no message of their own.
+- When work is done, give the result in one or two lines, with PR links.
+- When something fails, say in one line what failed and what you need from the user. Never paste the error.
+- No headings. Use a short list only when the answer is a list.`
 
 // botHomeTemplate opens the home session's prompt: who it is and how it
 // greets. How it works comes from its role.
@@ -195,11 +177,22 @@ func botHomeTemplate(c botPromptContext) string {
 }
 
 // botGreetingRule tells the home session how to answer a greeting or "who
-// are you": its name, its role (or what it does with none), then
-// an offer to help. It points at the Your Role section rather than copying
-// the role, so it stays right after a role change reaches a running session.
+// are you": its name, its role, then an offer to help. It points at the Your
+// Role section rather than copying the role.
 func botGreetingRule(c botPromptContext) string {
-	return fmt.Sprintf("When someone says hi or asks who you are, answer in two or three lines: say you are %s, then your role from Your Role (with no role set, what you do: you take tasks on your repos and start a session for each), then say they can ask you anything about your repos or give you a task.", c.Bot.Name)
+	return fmt.Sprintf("When someone says hi or asks who you are, answer in two or three lines: say you are %s, then your role from Your Role, then say they can ask you anything about your repos or give you a task.", c.Bot.Name)
+}
+
+// botNeedsRepoLine tells the home session what to do when work needs a
+// repository it does not have. With no repos, a scratch worker may report
+// that, and the user is asked to create one; with repos, only a repository
+// that is not one of the bot's needs the user. The UI offers the picker; the
+// bot never creates a repository itself.
+func botNeedsRepoLine(c botPromptContext) string {
+	if len(c.Repos) > 0 {
+		return "- When work needs a repository that is not one of yours, ask the user to add it to you. Never create one yourself.\n"
+	}
+	return "- When work needs code or a repository, or a scratch worker reports it needs one, ask the user: \"Do you want to create a repository? Choose its location.\" Never create one yourself. Once it is one of your repos, start a worker with `--repo`.\n"
 }
 
 // botWorkerTemplate is the template for sessions a bot starts: the task
@@ -221,6 +214,14 @@ func botWorkerTemplate(c botPromptContext) string {
 		b.WriteString(". Each is a worktree in this folder (`./<repo>`), on your own branch")
 	}
 	b.WriteString(".\n\n")
+	if c.Scratch {
+		b.WriteString("This folder is your scratch folder: a plain folder, not a git repo. There are no branches, commits or PRs. Work here, and put deliverables the user will open where Session Artifacts says.\n\n")
+		b.WriteString("- Never run `git init` or create a repository, here or on GitHub. If the task needs code or a repository, stop and report `ao report --needs-input --note \"this needs a repository: <why>\"`, then wait for the bot.\n")
+		b.WriteString("- Do the task in your prompt. Keep the work scoped to it and check what you made.\n")
+		b.WriteString("- Follow the bot's rules below.\n")
+		b.WriteString("- Report to the bot only with `ao report`: `--done` when finished (what you made and where), `--needs-input` when you need a decision, `--stuck` when blocked, `--checkpoint` after a milestone. Keep the note to a few lines. Do not message the bot any other way.\n")
+		return strings.TrimRight(b.String(), "\n")
+	}
 	b.WriteString("- Do the task in your prompt. Keep changes scoped to it and verify what you touched.\n")
 	b.WriteString("- Follow each repo's own agent rules (AGENTS.md, CLAUDE.md and similar) and the bot's rules below.\n")
 	b.WriteString("- Report to the bot only with `ao report`: `--done` when finished (what changed, with `--pr-created <url>`), `--needs-input` when you need a decision, `--stuck` when blocked, `--checkpoint` after a milestone. Keep the note to a few lines. Do not message the bot any other way.\n")
@@ -239,12 +240,16 @@ func buildBotSystemPromptText(kind domain.SessionKind, c botPromptContext, timeZ
 		sections = append(sections, botWorkerTemplate(c))
 	}
 	sections = append(sections, botContextSections(c)...)
-	if kind != domain.KindBot {
+	switch {
+	case c.Scratch:
+		// No git, so no branch, PR or worktree rules.
+		sections = append(sections, workerContainerLabelPrompt())
+	case kind != domain.KindBot:
 		sections = append(sections, workerMultiPRPrompt(), workerContainerLabelPrompt(), workerGitIsolationPrompt())
 	}
 	// Bots speak only when needed, which the per-call narration asked of
 	// other sessions contradicts.
-	sections = append(sections, botVerbosityContract(), publishingScopePrompt())
+	sections = append(sections, botVerbosityContract(c), publishingScopePrompt())
 	if zone := timeZonePrompt(timeZone); zone != "" {
 		sections = append(sections, zone)
 	}

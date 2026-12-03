@@ -52,7 +52,7 @@ vi.mock("./BotOverviewCard", () => ({
 vi.mock("./BotSetup", () => ({
 	BotSetup: ({ onRecord }: { onRecord: (record: object) => void }) => (
 		<div data-testid="setup">
-			<button type="button" onClick={() => onRecord({ role: { role: "quick" }, repos: { names: ["web"] }, done: true })}>finish setup</button>
+			<button type="button" onClick={() => onRecord({ repos: { names: ["web"] }, done: true })}>finish setup</button>
 		</div>
 	),
 	BotSetupGreeting: () => <p data-testid="greeting" />,
@@ -119,6 +119,8 @@ describe("BotChatView", () => {
 	});
 
 	it("asks a new bot's setup inside its chat, docked, with nothing to send until it is answered", () => {
+		// A new bot: no messages and no repos yet.
+		state.bot = { ...bot, repos: [] };
 		state.last = { isSuccess: true, data: null };
 		render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
 		expect(screen.getByTestId("chat")).toContainElement(screen.getByTestId("setup"));
@@ -129,6 +131,8 @@ describe("BotChatView", () => {
 	});
 
 	it("waits for the chat's Setting up session to finish before asking", () => {
+		// A new bot: no messages and no repos yet.
+		state.bot = { ...bot, repos: [] };
 		state.last = { isSuccess: true, data: null };
 		state.home = { id: "home-1", provisionState: "provisioning" };
 		render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
@@ -137,6 +141,8 @@ describe("BotChatView", () => {
 	});
 
 	it("keeps the chat once setup is done, with the answers at the top of the thread", async () => {
+		// A new bot: no messages and no repos yet.
+		state.bot = { ...bot, repos: [] };
 		state.last = { isSuccess: true, data: null };
 		render(<BotChatView botId="b1" panelOpen={false} onPanelOpenChange={vi.fn()} />);
 		await userEvent.click(screen.getByRole("button", { name: "finish setup" }));

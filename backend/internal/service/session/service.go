@@ -2235,6 +2235,8 @@ func mapSessionError(err error) error {
 		return apierr.Conflict("AGENT_ACCOUNT_SIGNED_OUT", "The account is signed out; sign it in again first", nil)
 	case errors.Is(err, ports.ErrAgentAccountUnchanged):
 		return apierr.Conflict("AGENT_ACCOUNT_UNCHANGED", "The session already uses this account", nil)
+	case errors.Is(err, ports.ErrAgentAccountImportPinned):
+		return apierr.Conflict("AGENT_ACCOUNT_IMPORT_PINNED", "This imported conversation resumes in its own agy folder, so it stays on this computer's own login and cannot move to a saved account.", nil)
 	case errors.Is(err, ports.ErrAgentAccountNeedsDeveloperMode):
 		return apierr.Conflict("AGENT_ACCOUNT_UNSHARED",
 			"Turn on Windows Developer Mode to use this account: search Windows Settings for Developer Mode (System > Advanced on Windows 11 25H2 and later).",
@@ -2306,10 +2308,10 @@ func mapSessionError(err error) error {
 	case errors.Is(err, sessionmanager.ErrBotChatOnly):
 		return apierr.Conflict("BOT_CHAT_ONLY",
 			"A bot's sessions run in Chat only; they cannot switch to a terminal", nil)
-	case errors.Is(err, sessionmanager.ErrBotSpawnNeedsRepo):
-		return apierr.Invalid("BOT_REPO_REQUIRED", err.Error(), nil)
 	case errors.Is(err, sessionmanager.ErrBotRepoNotAllowed):
 		return apierr.Invalid("BOT_REPO_NOT_ALLOWED", err.Error(), nil)
+	case errors.Is(err, sessionmanager.ErrBotRepoBroken):
+		return apierr.Conflict("BOT_REPO_BROKEN", err.Error(), nil)
 	case errors.Is(err, sessionmanager.ErrBotRepoOutsideBot):
 		return apierr.Invalid("BOT_REPO_OUTSIDE_BOT", err.Error(), nil)
 	case errors.Is(err, sessionmanager.ErrBotSpawnInvalid):

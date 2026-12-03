@@ -5,23 +5,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bot } from "../../hooks/useBots";
 import type { BotSetupRecord } from "../../lib/bot-setup";
 
-const { updateRole, replaceRepos, openClone, state } = vi.hoisted(() => ({
-	updateRole: vi.fn(),
+const { replaceRepos, openClone, checkRepo, state } = vi.hoisted(() => ({
 	replaceRepos: vi.fn(),
 	openClone: vi.fn(),
+	checkRepo: vi.fn(),
 	state: { bots: [] as unknown[], workspaces: [] as unknown[] },
 }));
 
 vi.mock("../../hooks/useBots", async (importOriginal) => ({
 	botRepoInputs: (await importOriginal<typeof import("../../hooks/useBots")>()).botRepoInputs,
+	checkBotRepo: checkRepo,
 	useBots: () => ({ data: state.bots }),
 	useReplaceBotRepos: () => ({ mutateAsync: replaceRepos, isPending: false }),
-	useUpdateBot: () => ({ mutateAsync: updateRole, mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("../../hooks/useWorkspaceQuery", () => ({ useWorkspaceQuery: () => ({ data: state.workspaces }) }));
-vi.mock("./BotLookPopover", () => ({ BotLookPopover: () => <span>look</span> }));
 vi.mock("./BotRepoAdder", () => ({
 	useBotRepoAdding: ({ onAdd }: { onAdd: (path: string) => void }) => ({ openFolder: () => onAdd("/src/new"), openClone, elements: null }),
+}));
+vi.mock("./BotRepoSetup", () => ({
+	BotRepoSetupQueue: ({ items }: { items: { path: string }[] }) => <p>Set up {items.map((item) => item.path).join(", ")}</p>,
 }));
 
 import { BotSetup } from "./BotSetup";
@@ -46,131 +48,45 @@ function Harness({ initial = {}, withBot = bot }: { initial?: BotSetupRecord; wi
 	return <BotSetup bot={withBot} record={record} onRecord={setRecord} />;
 }
 
-const question = () => screen.getByRole("group", { name: /\?$/ });
+const REPOS_QUESTION = "Which repos should I coordinate?";
+const reposCard = () => screen.getByRole("group", { name: REPOS_QUESTION });
 
 describe("BotSetup", () => {
 	beforeEach(() => {
-		updateRole.mockReset().mockResolvedValue({});
 		replaceRepos.mockReset().mockResolvedValue({});
+		checkRepo.mockReset().mockImplementation(async (path: string) => ({ path, name: path.split("/").pop(), ready: true }));
 		openClone.mockReset();
 		state.bots = [{ ...bot, id: "b0", repos: [usedRepo("/src/web", "web", "2026-11-30T00:00:00Z")] }];
 		state.workspaces = [{ id: "p1", name: "api", path: "/src/api", kind: "local", sessions: [] }];
 		latest = {};
 	});
 
-	it("greets by name and asks the role first, with three lettered choices and Add later below them", () => {
+	it("greets by name and asks only the repos: every bot is an orchestrator, no role is asked", () => {
 		render(<Harness />);
-		expect(screen.getByText("Hi, I'm Bot 2. Two quick questions and I'll get to work.")).toBeInTheDocument();
-		const card = screen.getByRole("group", { name: "What role should I take on?" });
-		const names = within(card).getAllByRole("button").map((button) => button.textContent);
-		expect(names).toEqual([
-			"AOrchestratorPlans and manages long-running work across your repos",
-			"BQuick tasksRuns short tasks and brings the result back here",
-			"CSomething else",
-			"Add later",
-		]);
-		expect(card).not.toHaveTextContent(/Specialist|Quick helper/);
+		expect(screen.getByText("Hi, I'm Bot 2. One quick question and I'll get to work.")).toBeInTheDocument();
+		expect(reposCard()).toBeInTheDocument();
+		expect(screen.queryByText(/What role should I take on\?/)).not.toBeInTheDocument();
 	});
 
-	it("saves a picked role in the bot's whole settings, collapses it with Change, and offers repos last used first", async () => {
+	it("letters the repos, last used first, with the actions and Continue below them", () => {
 		render(<Harness />);
-		await userEvent.click(screen.getByRole("button", { name: /Quick tasks/ }));
-		expect(updateRole).toHaveBeenCalledWith({ botId: "b1", settings: { version: 1, rules: "Be brief", role: "quick" } });
-		expect(latest.role).toEqual({ role: "quick" });
-		const answers = screen.getByRole("list", { name: "Setup answers" });
-		expect(answers).toHaveTextContent("What role should I take on?");
-		expect(answers).toHaveTextContent("Quick tasks");
-		expect(within(answers).getByRole("button", { name: "Change" })).toBeInTheDocument();
-		const card = screen.getByRole("group", { name: "Which repos should I work in?" });
+		const card = reposCard();
+		expect(within(card).getByText("Pick one or more.")).toBeInTheDocument();
 		const choices = within(card).getAllByRole("button").map((button) => button.textContent);
 		expect(choices[0]).toBe("AwebLast used");
 		expect(choices[1]).toBe("Bapi");
 		expect(choices.slice(2)).toEqual(["Open a local folder", "Clone a repo", "Add later", "Continue"]);
 	});
 
-	it("lets any role pick several repos, from the list and a local folder, then Continue", async () => {
-		render(<Harness initial={{ role: { role: "quick" } }} />);
-		const card = screen.getByRole("group", { name: "Which repos should I work in?" });
+	it("picks several repos, by click, letter and a local folder, then saves them on Continue", async () => {
+		render(<Harness />);
+		const card = reposCard();
 		const continueButton = within(card).getByRole("button", { name: "Continue" });
 		expect(continueButton).toBeDisabled();
 		await userEvent.click(within(card).getByRole("button", { name: /web/ }));
-		await userEvent.click(within(card).getByRole("button", { name: /Open a local folder/ }));
-		expect(within(card).getByRole("button", { name: /new/ })).toHaveAttribute("aria-pressed", "true");
-		expect(replaceRepos).not.toHaveBeenCalled();
-		await userEvent.click(continueButton);
-		expect(replaceRepos).toHaveBeenCalledWith({ botId: "b1", repos: [{ path: "/src/web" }, { path: "/src/new" }] });
-		expect(latest).toMatchObject({ repos: { names: ["web", "new"] }, done: true });
-	});
-
-	it("opens the clone dialog from Clone a repo", async () => {
-		render(<Harness initial={{ role: { role: "quick" } }} />);
-		const card = screen.getByRole("group", { name: "Which repos should I work in?" });
-		await userEvent.click(within(card).getByRole("button", { name: /Clone a repo/ }));
-		expect(openClone).toHaveBeenCalledTimes(1);
-	});
-
-	it("answers by letter key, and with the arrows and Enter", async () => {
-		render(<Harness />);
-		question().focus();
-		await userEvent.keyboard("a");
-		expect(updateRole).toHaveBeenCalledWith({ botId: "b1", settings: { version: 1, rules: "Be brief", role: "orchestrator" } });
-		await screen.findByRole("group", { name: "Which repos should I coordinate?" });
-		render(<Harness initial={{}} />);
-		const second = screen.getAllByRole("group", { name: "What role should I take on?" })[0];
-		second.focus();
-		await userEvent.keyboard("{ArrowDown}{Enter}");
-		expect(updateRole).toHaveBeenLastCalledWith({ botId: "b1", settings: { version: 1, rules: "Be brief", role: "quick" } });
-	});
-
-	it("goes straight from the role to the repos, with no job question", async () => {
-		render(<Harness />);
-		await userEvent.click(screen.getByRole("button", { name: /Something else/ }));
-		await userEvent.type(screen.getByRole("textbox", { name: "Something else" }), "Docs keeper{Enter}");
-		expect(screen.getByRole("group", { name: "Which repos should I work in?" })).toBeInTheDocument();
-		expect(screen.queryByText("What's the one job I should own?")).not.toBeInTheDocument();
-	});
-
-	it("saves Something else from its field on Enter, in the user's words", async () => {
-		render(<Harness />);
-		await userEvent.click(screen.getByRole("button", { name: /Something else/ }));
-		await userEvent.type(screen.getByRole("textbox", { name: "Something else" }), "Release captain{Enter}");
-		expect(updateRole).toHaveBeenCalledWith({ botId: "b1", settings: { version: 1, rules: "Be brief", role: "custom", roleDetail: "Release captain" } });
-		expect(screen.getByRole("list", { name: "Setup answers" })).toHaveTextContent("Release captain");
-	});
-
-	it("has no answer field below the question card", () => {
-		render(<Harness />);
-		expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-	});
-
-	it("letters the repos, picks one by its letter, and says more can be picked", async () => {
-		render(<Harness initial={{ role: { role: "quick" } }} />);
-		const card = screen.getByRole("group", { name: "Which repos should I work in?" });
-		expect(within(card).getByText("Pick one or more.")).toBeInTheDocument();
-		const api = within(card).getByRole("button", { name: /api/ });
-		expect(api).toHaveAttribute("aria-pressed", "false");
 		card.focus();
 		await userEvent.keyboard("b");
-		expect(api).toHaveAttribute("aria-pressed", "true");
-		await userEvent.click(within(card).getByRole("button", { name: "Add later" }));
-		expect(latest).toMatchObject({ repos: { later: true } });
-	});
-
-	it("shows an answer with its letter on the left, before its Change", () => {
-		render(<Harness initial={{ role: { role: "orchestrator" } }} />);
-		const answer = screen.getByRole("list", { name: "Setup answers" }).querySelector("[data-setup-record='role'] div");
-		expect(answer?.children[0]).toHaveTextContent("A");
-		expect(answer?.children[1]).toHaveTextContent("Orchestrator");
-		expect(answer?.lastElementChild).toHaveTextContent("Change");
-	});
-
-	it("lets an orchestrator pick several repos, add another, then Continue", async () => {
-		render(<Harness initial={{ role: { role: "orchestrator" } }} />);
-		const card = screen.getByRole("group", { name: "Which repos should I coordinate?" });
-		const continueButton = within(card).getByRole("button", { name: "Continue" });
-		expect(continueButton).toBeDisabled();
-		await userEvent.click(within(card).getByRole("button", { name: /web/ }));
-		await userEvent.click(within(card).getByRole("button", { name: /api/ }));
+		expect(within(card).getByRole("button", { name: /api/ })).toHaveAttribute("aria-pressed", "true");
 		await userEvent.click(within(card).getByRole("button", { name: /Open a local folder/ }));
 		expect(within(card).getByRole("button", { name: /new/ })).toHaveAttribute("aria-pressed", "true");
 		expect(replaceRepos).not.toHaveBeenCalled();
@@ -179,50 +95,52 @@ describe("BotSetup", () => {
 		expect(latest).toMatchObject({ repos: { names: ["web", "api", "new"] }, done: true });
 	});
 
-	it("finishes a working bot with Add later on both, saving nothing", async () => {
+	it("sets up a picked folder that isn't a Git repo on a remote before saving anything", async () => {
+		checkRepo.mockImplementation(async (path: string) => ({ path, name: "new", ready: path !== "/src/new" }));
 		render(<Harness />);
-		await userEvent.click(screen.getByRole("button", { name: /Add later/ }));
-		await userEvent.click(screen.getByRole("button", { name: /Add later/ }));
-		expect(latest).toEqual({ role: { later: true }, repos: { later: true }, done: true });
-		expect(updateRole).not.toHaveBeenCalled();
+		await userEvent.click(within(reposCard()).getByRole("button", { name: /Open a local folder/ }));
+		await userEvent.click(within(reposCard()).getByRole("button", { name: "Continue" }));
+		expect(await screen.findByText("Set up /src/new")).toBeInTheDocument();
 		expect(replaceRepos).not.toHaveBeenCalled();
 	});
 
-	it("unsets a role picked before a Change when the answer becomes Add later", async () => {
-		render(<Harness withBot={{ ...bot, settings: { version: 1, rules: "Be brief", role: "quick" } }} />);
-		await userEvent.click(screen.getByRole("button", { name: /Add later/ }));
-		expect(updateRole).toHaveBeenCalledWith({ botId: "b1", settings: { version: 1, rules: "Be brief" } });
-		expect(latest.role).toEqual({ later: true });
+	it("opens the clone dialog from Clone a repo", async () => {
+		render(<Harness />);
+		await userEvent.click(within(reposCard()).getByRole("button", { name: /Clone a repo/ }));
+		expect(openClone).toHaveBeenCalledTimes(1);
 	});
 
-	it("clears repos picked before a Change when the answer becomes Add later, as the role's does", async () => {
-		render(<Harness withBot={{ ...bot, repos: [usedRepo("/src/web", "web", "2026-11-30T00:00:00Z")] }} initial={{ role: { role: "quick" } }} />);
-		const card = screen.getByRole("group", { name: "Which repos should I work in?" });
-		await userEvent.click(within(card).getByRole("button", { name: /Add later/ }));
+	it("finishes with Add later, saving nothing", async () => {
+		render(<Harness />);
+		await userEvent.click(within(reposCard()).getByRole("button", { name: "Add later" }));
+		expect(latest).toEqual({ repos: { later: true }, done: true });
+		expect(replaceRepos).not.toHaveBeenCalled();
+	});
+
+	it("clears repos picked before a Change when the answer becomes Add later", async () => {
+		render(<Harness withBot={{ ...bot, repos: [usedRepo("/src/web", "web", "2026-11-30T00:00:00Z")] }} />);
+		await userEvent.click(within(reposCard()).getByRole("button", { name: "Add later" }));
 		expect(replaceRepos).toHaveBeenCalledWith({ botId: "b1", repos: [] });
 		expect(latest).toMatchObject({ repos: { later: true }, done: true });
 	});
 
-	it("saves nothing for Add later on repos when the bot has none", async () => {
-		render(<Harness initial={{ role: { role: "quick" } }} />);
-		await userEvent.click(within(screen.getByRole("group", { name: "Which repos should I work in?" })).getByRole("button", { name: /Add later/ }));
-		expect(replaceRepos).not.toHaveBeenCalled();
-		expect(latest).toMatchObject({ repos: { later: true }, done: true });
-	});
-
-	it("reopens an answer with Change", async () => {
-		render(<Harness initial={{ role: { role: "quick" } }} />);
-		await userEvent.click(screen.getByRole("button", { name: "Change" }));
-		expect(screen.getByRole("group", { name: "What role should I take on?" })).toBeInTheDocument();
-		expect(latest.role).toBeUndefined();
+	it("keeps an answer as a card with its repos and Change, which reopens the question", async () => {
+		render(<Harness initial={{ repos: { names: ["web"] }, done: false }} />);
+		const answers = screen.getByRole("list", { name: "Setup answers" });
+		expect(answers).toHaveTextContent(REPOS_QUESTION);
+		expect(answers).toHaveTextContent("web");
+		await userEvent.click(within(answers).getByRole("button", { name: "Change" }));
+		expect(reposCard()).toBeInTheDocument();
+		expect(latest.repos).toBeUndefined();
 	});
 
 	it("keeps the question open and says so when saving fails", async () => {
-		updateRole.mockRejectedValue({ code: "INVALID_JSON", message: "Invalid JSON body" });
+		replaceRepos.mockRejectedValue({ code: "INVALID_JSON", message: "Invalid JSON body" });
 		render(<Harness />);
-		await userEvent.click(screen.getByRole("button", { name: /Orchestrator/ }));
+		await userEvent.click(within(reposCard()).getByRole("button", { name: /web/ }));
+		await userEvent.click(within(reposCard()).getByRole("button", { name: "Continue" }));
 		expect(await screen.findByRole("alert")).toHaveTextContent("Invalid JSON body");
-		expect(latest.role).toBeUndefined();
-		expect(screen.getByRole("group", { name: "What role should I take on?" })).toBeInTheDocument();
+		expect(latest.repos).toBeUndefined();
+		expect(reposCard()).toBeInTheDocument();
 	});
 });

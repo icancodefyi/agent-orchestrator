@@ -215,7 +215,6 @@ func TestBotSpawnRefusals(t *testing.T) {
 		cfg  ports.SpawnConfig
 		want error
 	}{
-		{"no repo", ports.SpawnConfig{Kind: domain.KindWorker, ParentSessionID: home.ID}, ErrBotSpawnNeedsRepo},
 		{"other repo", ports.SpawnConfig{Kind: domain.KindWorker, ParentSessionID: home.ID, BotRepoNames: []string{"secrets"}}, ErrBotRepoNotAllowed},
 		{"repo outside a bot", ports.SpawnConfig{Kind: domain.KindWorker, BotRepoNames: []string{"web"}}, ErrBotRepoOutsideBot},
 		{"bot with project", ports.SpawnConfig{Kind: domain.KindWorker, ProjectID: "mer", BotID: "bot-1", BotRepoNames: []string{"web"}}, ErrBotSpawnInvalid},
@@ -377,10 +376,10 @@ func TestBotSessionRuntimeEnvCarriesTheBot(t *testing.T) {
 
 func TestBotContextUpdateReplacesRoleReposAndRules(t *testing.T) {
 	msg := BotContextUpdate(
-		domain.Bot{Name: "b", Objective: "Keep CI green", Settings: domain.BotSettings{Role: domain.BotRoleQuick, Rules: "Small PRs."}},
+		domain.Bot{Name: "b", Objective: "Keep CI green", Settings: domain.BotSettings{Role: domain.BotRoleOrchestrator, Rules: "Small PRs."}},
 		[]domain.BotRepo{{Name: "web", Path: "/src/web", DefaultBranch: "main"}},
 	)
-	for _, want := range []string{"replaces the earlier role, repos and rules", "## Your Role: Quick tasks", "`web` (default branch `main`)", "## Rules\nSmall PRs."} {
+	for _, want := range []string{"replaces the earlier role, repos and rules", "## Your Role: Orchestrator", "`web` (default branch `main`)", "## Rules\nSmall PRs."} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("update missing %q:\n%s", want, msg)
 		}
@@ -390,7 +389,7 @@ func TestBotContextUpdateReplacesRoleReposAndRules(t *testing.T) {
 			t.Errorf("update has %q:\n%s", unwanted, msg)
 		}
 	}
-	if empty := BotContextUpdate(domain.Bot{Name: "b"}, nil); !strings.Contains(empty, "None yet") || !strings.Contains(empty, "No role is set yet") {
+	if empty := BotContextUpdate(domain.Bot{Name: "b"}, nil); !strings.Contains(empty, "None yet") || !strings.Contains(empty, "## Your Role: Orchestrator") {
 		t.Errorf("empty update = %q", empty)
 	}
 }
@@ -945,13 +944,12 @@ func TestBotHomeGreetingNamesRole(t *testing.T) {
 	for _, bot := range []domain.Bot{
 		{Name: "Ship", Objective: "Keep main green"},
 		{Name: "Ship"},
-		{Name: "Ship", Settings: domain.BotSettings{Role: domain.BotRoleQuick}},
+		{Name: "Ship", Settings: domain.BotSettings{Role: domain.BotRoleOrchestrator}},
 	} {
 		home := botHomeTemplate(botPromptContext{Bot: bot, Home: true})
 		for _, want := range []string{
 			"You are Ship.",
 			"say you are Ship, then your role from Your Role",
-			"with no role set, what you do: you take tasks on your repos",
 			"ask you anything about your repos or give you a task",
 		} {
 			if !strings.Contains(home, want) {
@@ -966,9 +964,9 @@ func TestBotHomeGreetingNamesRole(t *testing.T) {
 	}
 }
 
-// Each role is its own template. Every home prompt keeps the shared base
-// (who it is, repos, rules, how it talks) and none has the old Focus block
-// or the removed Specialist role.
+// Every bot's home prompt is the Orchestrator template, whatever role an
+// earlier daemon stored. It keeps the shared base (who it is, repos, rules,
+// how it talks) and has none of the removed roles or the old Focus block.
 func TestBotRolePromptVariants(t *testing.T) {
 	base := []string{"## Who You Are", "your role from Your Role", "## Repos", "## Rules\nSmall PRs.", "## How You Talk"}
 	cases := []struct {
@@ -995,29 +993,28 @@ func TestBotRolePromptVariants(t *testing.T) {
 			unwanted: []string{"ao status", "--project", "--issue", "claim-pr", "ao://sessions", "## In-App Session Links", "## How You Work", "Quick tasks"},
 		},
 		{
-			name:     "quick",
-			settings: domain.BotSettings{Role: domain.BotRoleQuick},
-			want:     []string{"## Your Role: Quick tasks", "one worker each", "answer it yourself from the read-only copies", "suggest switching this bot to Orchestrator", "Never edit code yourself.", "## How You Work", "ao spawn --repo <name>"},
-			unwanted: []string{"## Operating Rules", "## Core Commands"},
-		},
-		{
-			name:     "custom",
-			settings: domain.BotSettings{Role: domain.BotRoleCustom, RoleDetail: "Only review open PRs; never start coding work"},
-			want:     []string{"## Your Role\nThe user set your role in their own words. Follow it, within the rules here", "Only review open PRs; never start coding work", "## How You Work"},
-			unwanted: []string{"## Operating Rules", "Quick tasks", "No role is set"},
-		},
-		{
 			name:     "unset",
 			settings: domain.BotSettings{},
-			want:     []string{"## Your Role\nNo role is set yet.", "A small, single task: start one worker", "work as an orchestrator. Write a short plan first", "Mention once that the user can set a role", "## How You Work"},
-			unwanted: []string{"## Operating Rules", "Quick tasks"},
+			want:     []string{"## Your Role: Orchestrator", "## Operating Rules"},
+			unwanted: []string{"No role is set", "Quick tasks", "in their own words", "## How You Work"},
 		},
 		{
-			// A bot stored before Specialist was removed reads as no role.
+			name:     "legacy quick",
+			settings: domain.BotSettings{Role: domain.BotRole("quick")},
+			want:     []string{"## Your Role: Orchestrator", "## Operating Rules"},
+			unwanted: []string{"No role is set", "Quick tasks", "in their own words", "## How You Work"},
+		},
+		{
+			name:     "legacy custom",
+			settings: domain.BotSettings{Role: domain.BotRole("custom")},
+			want:     []string{"## Your Role: Orchestrator", "## Operating Rules"},
+			unwanted: []string{"No role is set", "Quick tasks", "in their own words", "## How You Work"},
+		},
+		{
 			name:     "legacy specialist",
-			settings: domain.BotSettings{Role: domain.BotRole("specialist"), RoleDetail: "Fix flaky tests"},
-			want:     []string{"No role is set yet."},
-			unwanted: []string{"Fix flaky tests"},
+			settings: domain.BotSettings{Role: domain.BotRole("specialist")},
+			want:     []string{"## Your Role: Orchestrator", "## Operating Rules"},
+			unwanted: []string{"No role is set", "Quick tasks", "in their own words", "## How You Work"},
 		},
 		{
 			name:     "session limit",
@@ -1054,7 +1051,7 @@ func TestBotRolePromptVariants(t *testing.T) {
 // shared command and rule line reads the same in both.
 func TestBotOrchestratorSharesTheProjectOrchestratorText(t *testing.T) {
 	project := orchestratorSystemPrompt(promptProject{ID: "proj-1", Name: "Proj", Repo: "org/repo"})
-	bot := botOrchestratorRole()
+	bot := botOrchestratorRole(botPromptContext{})
 	shared := append(append(append([]string{}, orchestratorInspectCommands...), orchestratorSpawnRules...), orchestratorControlCommands...)
 	shared = append(shared,
 		"- For every implementation, fix, test, or PR update task, always spawn or redirect a worker session; do not perform the task in the orchestrator session.",
@@ -1255,5 +1252,30 @@ func TestBotHomeKillCancelsItsBackgroundStart(t *testing.T) {
 	stored := f.st.sessions[home.ID]
 	if !stored.IsTerminated || stored.ProvisionState == domain.SessionProvisionReady {
 		t.Fatalf("after kill: terminated %v, state %q", stored.IsTerminated, stored.ProvisionState)
+	}
+}
+
+// The bot's chat answers concisely and never shows its tool calls, error
+// output or what it sends to workers; its workers keep their own contract.
+func TestBotHomeTalksConciselyAndWorkersAreUnchanged(t *testing.T) {
+	bot := domain.Bot{ID: "bot-1", Name: "Sentry Fixer", Settings: domain.BotSettings{Role: domain.BotRoleOrchestrator}}
+	repos := []domain.BotRepo{{Name: "web", DefaultBranch: "main"}}
+	home := buildBotSystemPromptText(domain.KindBot, botPromptContext{Bot: bot, Repos: repos}, "", nil)
+	for _, want := range []string{
+		"Answer only what the user asked, directly and concisely",
+		"Never show or describe your tool calls, commands, their output, logs, error reports or stack traces, or what you send to workers",
+		"Never paste the error.",
+	} {
+		if !strings.Contains(home, want) {
+			t.Errorf("home prompt lacks %q", want)
+		}
+	}
+	// It comes after the role, so it overrides the role's progress summaries.
+	if strings.Index(home, botHomeVerbosityContract) < strings.Index(home, "## Your Role") {
+		t.Error("the concise contract must follow the role")
+	}
+	worker := buildBotSystemPromptText(domain.KindWorker, botPromptContext{Bot: bot, Repos: repos, Worked: []string{"web"}}, "", nil)
+	if strings.Contains(worker, botHomeVerbosityContract) || !strings.Contains(worker, "- Confirm a request in one or two lines, then get on with it.") {
+		t.Error("the worker prompt's How You Talk changed")
 	}
 }
