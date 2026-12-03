@@ -137,12 +137,10 @@ function BotsSection({ renderHeader }: { renderHeader: (props: BotsSectionHeader
 /** A bot on its way in or out: its look and name with what is happening, not clickable. */
 function PendingBotRow({ name, color, status }: { name: string; color: string; status: string }) {
 	return (
-		<li aria-busy="true" aria-label={`${name}: ${status}`} className="flex min-h-11 items-center gap-2 rounded-lg py-1.5 pl-2 pr-2.5 text-muted-foreground opacity-60" data-bot-row-pending="">
-			<BotMascot color={color} baton={false} size="sm" />
-			<span className="flex min-w-0 flex-1 flex-col">
-				<span className="truncate text-sm font-medium">{name}</span>
-				<span className="truncate text-caption text-passive">{status}</span>
-			</span>
+		<li aria-busy="true" aria-label={`${name}: ${status}`} className="flex h-8 items-center gap-2 rounded-lg px-2.5 text-muted-foreground opacity-60" data-bot-row-pending="">
+			<BotMascot color={color} baton={false} size="xs" />
+			<span className="min-w-0 truncate text-sm font-medium">{name}</span>
+			<span className="ml-auto shrink-0 text-caption text-passive">{status}</span>
 		</li>
 	);
 }
@@ -195,11 +193,11 @@ function LiveBotRow({ bot, active }: { bot: Bot; active: boolean }) {
 							aria-current={active ? "page" : undefined}
 							aria-label={t("bots.sidebar.open", { name: bot.name })}
 							data-telemetry-id="sidebar.bot_row"
-							className="relative z-[1] flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg py-1.5 pl-2 pr-2.5 text-left outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring group-hover/bot-row:pr-9 group-focus-within/bot-row:pr-9"
+							className="relative z-[1] flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 text-left outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring group-hover/bot-row:pr-9 group-focus-within/bot-row:pr-9"
 							onClick={() => void navigate({ to: "/bots/$botId", params: { botId: bot.id } })}
 							type="button"
 						>
-							<BotMascot color={bot.color} baton={false} size="sm" />
+							<BotMascot color={bot.color} baton={false} size="xs" />
 							<span className="min-w-0 flex-1 truncate text-sm font-medium">{bot.name}</span>
 						</Pressable>
 						{/* The row's actions, outside its navigation surface: shown on hover or
