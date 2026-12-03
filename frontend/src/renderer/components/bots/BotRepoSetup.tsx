@@ -347,7 +347,8 @@ function RepoReviewCard({ item, look, position, onBack, onDone }: {
 			tabIndex={-1}
 			role="group"
 			aria-label={t("bots.repoSetup.reviewQuestion", { name: check.name })}
-			className={SETUP_CARD_CLASS}
+			// Only as wide as what it holds: no empty space at the right.
+			className={cn(SETUP_CARD_CLASS, "w-fit max-w-full min-w-80")}
 			data-setup-question=""
 			onKeyDown={(event) => {
 				if (event.key === "Escape" && !busy) {
